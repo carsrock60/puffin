@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-labelledby="title">
+  <title id="title">Copper Sky — a large amber sun setting behind layered dusk hills</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1c1319"/>
+      <stop offset="0.42" stop-color="#542832"/>
+      <stop offset="0.76" stop-color="#b35440"/>
+      <stop offset="1" stop-color="#e39a5e"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f8d193"/>
+      <stop offset="0.55" stop-color="#f0a35f"/>
+      <stop offset="1" stop-color="#d96c4b"/>
+    </linearGradient>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0.08"/></feComponentTransfer>
+    </filter>
+    <clipPath id="frame"><rect width="600" height="600"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="600" height="600" fill="url(#sky)"/>
+
+    <g fill="#f3c793">
+      <circle cx="92" cy="88" r="1.6" opacity="0.5"/>
+      <circle cx="478" cy="62" r="1.8" opacity="0.55"/>
+      <circle cx="526" cy="132" r="1.3" opacity="0.4"/>
+      <circle cx="168" cy="142" r="1.3" opacity="0.35"/>
+    </g>
+
+    <circle cx="300" cy="332" r="138" fill="url(#sun)"/>
+    <g fill="#6e3138" opacity="0.78">
+      <rect x="120" y="272" width="360" height="9" rx="4.5"/>
+      <rect x="150" y="314" width="310" height="7" rx="3.5" opacity="0.8"/>
+      <rect x="96" y="362" width="408" height="10" rx="5" opacity="0.72"/>
+      <rect x="178" y="404" width="270" height="6" rx="3" opacity="0.6"/>
+    </g>
+    <path d="M300 194 A 138 138 0 0 1 438 332" fill="none" stroke="#ffe3b2" stroke-width="2" opacity="0.5"/>
+
+    <g fill="none" stroke="#2a1820" stroke-width="3" stroke-linecap="round" opacity="0.8">
+      <path d="M108 196 q 10 -10 20 0 q 10 -10 20 0"/>
+      <path d="M438 218 q 8 -8 16 0 q 8 -8 16 0"/>
+    </g>
+
+    <path d="M0 438 C 74 412 138 410 210 428 C 276 444 318 432 388 408 C 466 382 540 394 600 416 L 600 600 L 0 600 Z" fill="#7b3c40" opacity="0.86"/>
+    <path d="M0 478 C 90 446 162 464 240 486 C 330 512 402 486 486 456 C 536 440 572 442 600 450 L 600 600 L 0 600 Z" fill="#43242d"/>
+    <path d="M0 530 C 92 496 178 520 264 544 C 356 570 444 542 528 512 C 558 502 582 502 600 506 L 600 600 L 0 600 Z" fill="#1b1218"/>
+
+    <path d="M294 600 C 304 566 334 548 352 528 C 366 512 372 498 402 492" fill="none" stroke="#e7a168" stroke-width="4" stroke-linecap="round" opacity="0.42"/>
+    <g fill="#1b1218">
+      <path d="M58 532 l 8 -58 l 6 0 l 4 58 Z"/>
+      <path d="M84 520 l 5 -34 l 4 0 l 3 34 Z"/>
+      <path d="M512 512 l 6 -42 l 5 0 l 3 42 Z"/>
+    </g>
+
+    <rect width="600" height="600" filter="url(#grain)" opacity="0.5" style="mix-blend-mode:overlay"/>
+  </g>
+</svg>

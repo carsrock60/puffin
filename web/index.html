@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en" data-accent="lime" data-density="comfortable" data-reduce-motion="false">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#fafafa" />
+    <meta name="description" content="Puffin — a calm, local-first music and video player." />
+    <title>Puffin</title>
+
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="alternate icon" type="image/png" sizes="32x32" href="/icons/icon-32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/icon-180.png" />
+
+    <!-- Appearance contract: applies persisted theme before first paint (no flash). -->
+    <script src="/appearance.js"></script>
+  </head>
+  <body>
+    <div class="app-shell" data-sidebar-collapsed="false" data-drawer-open="false">
+      <a class="skip-link" href="#main-content">Skip to main content</a>
+
+      <div id="sidebar-scrim" class="sidebar-scrim" aria-hidden="true"></div>
+
+      <aside id="app-sidebar" class="app-sidebar" aria-label="Primary navigation">
+        <div class="sidebar-head">
+          <a class="sidebar-brand" href="#discover" data-view="discover" aria-label="Puffin — Discover">
+            <img class="sidebar-brand-mark" src="/Puffin_Favicon.svg" width="34" height="34" alt="" />
+            <span class="sidebar-brand-copy">
+              <span class="sidebar-brand-name">Puffin</span>
+              <span class="sidebar-brand-tag">Local-first player</span>
+            </span>
+          </a>
+
+          <button
+            id="sidebar-collapse"
+            class="icon-button sidebar-collapse"
+            type="button"
+            aria-controls="app-sidebar"
+            aria-expanded="true"
+            aria-label="Collapse sidebar"
+            title="Collapse sidebar"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M14.5 6 8.5 12l6 6" />
+            </svg>
+          </button>
+
+          <button id="mobile-menu-close" class="icon-button sidebar-close" type="button" aria-label="Close navigation">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </div>
+
+        <nav class="sidebar-nav" aria-label="Main">
+          <span class="nav-lens" aria-hidden="true"></span>
+
+          <div class="nav-group">
+            <p id="nav-browse-label" class="nav-group-label">Browse</p>
+            <ul class="nav-list" aria-labelledby="nav-browse-label">
+              <li>
+                <button class="nav-button" type="button" data-view="discover" data-panel="discover-panel" data-label="Discover" data-nav aria-current="page">
+                  <span class="nav-active-indicator" aria-hidden="true"></span>
+                  <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="m15.5 8.5-2 5-5 2 2-5 5-2Z" />
+                  </svg>
+                  <span class="nav-label">Discover</span>
+                </button>
+              </li>
+              <li>
+                <button class="nav-button" type="button" data-view="home" data-panel="home-panel" data-label="Home" data-nav>
+                  <span class="nav-active-indicator" aria-hidden="true"></span>
+                  <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M3.5 10.5 12 3.5l8.5 7V20a.5.5 0 0 1-.5.5h-5v-6h-6v6H4a.5.5 0 0 1-.5-.5v-9.5Z" />
+                  </svg>
+                  <span class="nav-label">Home</span>
+                </button>
+              </li>
+              <li>
+                <button class="nav-button" type="button" data-view="listen" data-panel="listen-panel" data-label="Listen" data-nav>
+                  <span class="nav-active-indicator" aria-hidden="true"></span>
+                  <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 14v-2a8 8 0 0 1 16 0v2" />
+                    <rect x="3" y="13.5" width="4" height="6" rx="1.5" />
+                    <rect x="17" y="13.5" width="4" height="6" rx="1.5" />
+                  </svg>
+                  <span class="nav-label">Listen</span>
+                </button>
+              </li>
+              <li>
+                <button class="nav-button" type="button" data-view="watch" data-panel="watch-panel" data-label="Watch" data-nav>
+                  <span class="nav-active-indicator" aria-hidden="true"></span>
+                  <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="3" y="5" width="18" height="14" rx="2.5" />
+                    <path d="m10 9 5 3-5 3V9Z" />
+                  </svg>
+                  <span class="nav-label">Watch</span>
+                </button>
+              </li>
+            </ul>
+          </div>
+
+          <div class="nav-group">
+            <p id="nav-library-label" class="nav-group-label">Your Library</p>
+            <ul class="nav-list" aria-labelledby="nav-library-label">
+              <li>
+                <button class="nav-button" type="button" data-view="library" data-panel="play-panel" data-label="Library" data-nav>
+                  <span class="nav-active-indicator" aria-hidden="true"></span>
+                  <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 6h10M4 11h10M4 16h6" />
+                    <path d="M17 15V6l3-1v9" />
+                    <circle cx="15.5" cy="16" r="1.5" />
+                  </svg>
+                  <span class="nav-label">Library</span>
+                </button>
+              </li>
+            </ul>
+          </div>
+
+          <div class="nav-group">
+            <p id="nav-tools-label" class="nav-group-label">Tools</p>
+            <ul class="nav-list" aria-labelledby="nav-tools-label">
+              <li>
+                <button class="nav-button" type="button" data-view="download" data-panel="download-panel" data-label="Download" data-nav>
+                  <span class="nav-active-indicator" aria-hidden="true"></span>
+                  <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14" />
+                  </svg>
+                  <span class="nav-label">Download</span>
+                </button>
+              </li>
+              <li>
+                <button class="nav-button" type="button" data-view="edit" data-panel="edit-panel" data-label="Edit" data-nav>
+                  <span class="nav-active-indicator" aria-hidden="true"></span>
+                  <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3Z" />
+                    <path d="m13.5 7.5 3 3" />
+                  </svg>
+                  <span class="nav-label">Edit</span>
+                </button>
+              </li>
+              <li>
+                <button class="nav-button" type="button" data-view="stats" data-panel="stats-panel" data-label="Stats" data-nav>
+                  <span class="nav-active-indicator" aria-hidden="true"></span>
+                  <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 20v-9M12 20V4M19 20v-6" />
+                  </svg>
+                  <span class="nav-label">Stats</span>
+                </button>
+              </li>
+            </ul>
+          </div>
+
+          <section class="sidebar-pinned" aria-labelledby="pinned-playlists-label">
+            <p id="pinned-playlists-label" class="nav-group-label">Pinned playlists</p>
+            <span class="pinned-collapsed-mark" aria-hidden="true">
+              <svg class="nav-icon" viewBox="0 0 24 24">
+                <path d="M9 4h6l1 6 4 3v1H4v-1l4-3 1-6Z" />
+                <path d="M12 14v6" />
+              </svg>
+            </span>
+            <ul id="pinned-playlists" class="pinned-list" aria-label="Pinned playlists">
+              <li class="pinned-empty">Pin a playlist to keep it here.</li>
+            </ul>
+          </section>
+        </nav>
+
+        <div class="sidebar-footer">
+          <button id="settings-open" class="nav-button" type="button" data-view="settings" data-panel="settings-panel" data-label="Settings" data-nav>
+            <span class="nav-active-indicator" aria-hidden="true"></span>
+            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
+              <circle cx="16" cy="7" r="2" />
+              <circle cx="8" cy="17" r="2" />
+            </svg>
+            <span class="nav-label">Settings</span>
+          </button>
+        </div>
+      </aside>
+
+      <div class="topbar-track">
+        <header class="topbar">
+          <div class="topbar-start">
+            <button
+              id="mobile-menu-open"
+              class="icon-button topbar-menu-button"
+              type="button"
+              aria-controls="app-sidebar"
+              aria-expanded="false"
+              aria-label="Open navigation"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 7h16M4 12h16M4 17h16" />
+              </svg>
+            </button>
+
+            <span class="topbar-brand" aria-hidden="true">
+              <img src="/Puffin_Favicon.svg" width="28" height="28" alt="" />
+              <span>Puffin</span>
+            </span>
+
+            <span class="topbar-view-dot" aria-hidden="true"></span>
+            <span id="topbar-view-label" class="topbar-view-label" aria-hidden="true">Discover</span>
+          </div>
+
+          <div class="topbar-actions">
+            <div id="connection-status" class="connection-status" data-state="online" role="status" aria-live="polite" aria-atomic="true">
+              <span class="connection-dot" aria-hidden="true"></span>
+              <span class="visually-hidden">Connection: </span><span class="connection-label">Online</span>
+            </div>
+
+            <button
+              id="theme-toggle"
+              class="icon-button"
+              type="button"
+              aria-pressed="false"
+              aria-label="Switch to dark theme"
+              title="Switch to dark theme"
+            >
+              <span class="theme-icon-stack" aria-hidden="true">
+                <svg class="theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+                </svg>
+                <svg class="theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" />
+                </svg>
+              </span>
+            </button>
+          </div>
+        </header>
+      </div>
+
+      <div class="app-stage">
+        <div class="ambient-glow" aria-hidden="true" data-active="false"></div>
+        <div class="stage-atmosphere" aria-hidden="true">
+          <span class="stage-blob stage-blob-a"></span>
+          <span class="stage-blob stage-blob-b"></span>
+          <span class="stage-blob stage-blob-c"></span>
+        </div>
+
+        <div class="app-main">
+          <main id="main-content" tabindex="-1">
+            <section class="view-panel" id="discover-panel" data-view="discover" data-index="01" aria-labelledby="discover-title">
+              <header class="view-header">
+                <div class="view-heading">
+                  <p class="type-eyebrow">Browse</p>
+                  <h1 id="discover-title" class="type-page">Discover</h1>
+                </div>
+                <div class="view-orbit" aria-hidden="true">
+                  <span class="view-orbit-index">01</span>
+                  <span class="view-orbit-disc"><span class="view-orbit-core"></span></span>
+                </div>
+              </header>
+              <div class="empty-state">
+                <span class="empty-state-mark" aria-hidden="true"></span>
+                <h2 class="type-section">Nothing recommended yet</h2>
+                <p class="type-secondary">Recommendations will appear here as your library and listening history grow.</p>
+              </div>
+            </section>
+
+            <section class="view-panel" id="home-panel" data-view="home" data-index="02" aria-labelledby="home-title" hidden>
+              <header class="view-header">
+                <div class="view-heading">
+                  <h1 id="home-title" class="type-page">Home</h1>
+                </div>
+                <div class="view-orbit" aria-hidden="true">
+                  <span class="view-orbit-index">02</span>
+                  <span class="view-orbit-disc"><span class="view-orbit-core"></span></span>
+                </div>
+              </header>
+              <div class="empty-state">
+                <span class="empty-state-mark" aria-hidden="true"></span>
+                <h2 class="type-section">Your listening home starts here</h2>
+                <p class="type-secondary">Recently played music and quick playlists will appear here.</p>
+              </div>
+            </section>
+
+            <section class="view-panel" id="listen-panel" data-view="listen" data-index="03" aria-labelledby="listen-title" hidden>
+              <header class="view-header">
+                <div class="view-heading">
+                  <p class="type-eyebrow">Audio</p>
+                  <h1 id="listen-title" class="type-page">Listen</h1>
+                </div>
+                <div class="view-orbit" aria-hidden="true">
+                  <span class="view-orbit-index">03</span>
+                  <span class="view-orbit-disc"><span class="view-orbit-core"></span></span>
+                </div>
+              </header>
+              <div class="empty-state">
+                <span class="empty-state-mark" aria-hidden="true"></span>
+                <h2 class="type-section">No audio yet</h2>
+                <p class="type-secondary">Imported music and audio files will appear here.</p>
+              </div>
+            </section>
+
+            <section class="view-panel" id="watch-panel" data-view="watch" data-index="04" aria-labelledby="watch-title" hidden>
+              <header class="view-header">
+                <div class="view-heading">
+                  <p class="type-eyebrow">Video</p>
+                  <h1 id="watch-title" class="type-page">Watch</h1>
+                </div>
+                <div class="view-orbit" aria-hidden="true">
+                  <span class="view-orbit-index">04</span>
+                  <span class="view-orbit-disc"><span class="view-orbit-core"></span></span>
+                </div>
+              </header>
+              <div class="empty-state">
+                <span class="empty-state-mark" aria-hidden="true"></span>
+                <h2 class="type-section">No videos yet</h2>
+                <p class="type-secondary">Imported videos will appear here.</p>
+              </div>
+            </section>
+
+            <section class="view-panel" id="play-panel" data-view="library" data-index="05" aria-labelledby="library-title" hidden>
+              <header class="view-header">
+                <div class="view-heading">
+                  <p class="type-eyebrow">Collection</p>
+                  <h1 id="library-title" class="type-page">Library</h1>
+                </div>
+                <div class="view-orbit" aria-hidden="true">
+                  <span class="view-orbit-index">05</span>
+                  <span class="view-orbit-disc"><span class="view-orbit-core"></span></span>
+                </div>
+              </header>
+              <div class="empty-state">
+                <span class="empty-state-mark" aria-hidden="true"></span>
+                <h2 class="type-section">Your library is empty</h2>
+                <p class="type-secondary">Imported music, videos, and playlists will appear here.</p>
+              </div>
+            </section>
+
+            <section class="view-panel" id="download-panel" data-view="download" data-index="06" aria-labelledby="download-title" hidden>
+              <header class="view-header">
+                <div class="view-heading">
+                  <h1 id="download-title" class="type-page">Download</h1>
+                </div>
+                <div class="view-orbit" aria-hidden="true">
+                  <span class="view-orbit-index">06</span>
+                  <span class="view-orbit-disc"><span class="view-orbit-core"></span></span>
+                </div>
+              </header>
+              <div class="empty-state">
+                <span class="empty-state-mark" aria-hidden="true"></span>
+                <h2 class="type-section">Download queue is empty</h2>
+                <p class="type-secondary">Paste a link or search to fetch audio and video.</p>
+              </div>
+            </section>
+
+            <section class="view-panel" id="edit-panel" data-view="edit" data-index="07" aria-labelledby="edit-title" hidden>
+              <header class="view-header">
+                <div class="view-heading">
+                  <h1 id="edit-title" class="type-page">Edit</h1>
+                </div>
+                <div class="view-orbit" aria-hidden="true">
+                  <span class="view-orbit-index">07</span>
+                  <span class="view-orbit-disc"><span class="view-orbit-core"></span></span>
+                </div>
+              </header>
+              <div class="empty-state">
+                <span class="empty-state-mark" aria-hidden="true"></span>
+                <h2 class="type-section">Nothing selected</h2>
+                <p class="type-secondary">Choose media from your library to edit metadata.</p>
+              </div>
+            </section>
+
+            <section class="view-panel" id="stats-panel" data-view="stats" data-index="08" aria-labelledby="stats-title" hidden>
+              <header class="view-header">
+                <div class="view-heading">
+                  <h1 id="stats-title" class="type-page">Stats</h1>
+                </div>
+                <div class="view-orbit" aria-hidden="true">
+                  <span class="view-orbit-index">08</span>
+                  <span class="view-orbit-disc"><span class="view-orbit-core"></span></span>
+                </div>
+              </header>
+              <div class="empty-state">
+                <span class="empty-state-mark" aria-hidden="true"></span>
+                <h2 class="type-section">No listening history yet</h2>
+                <p class="type-secondary">Playback stats and charts will appear after you listen.</p>
+              </div>
+            </section>
+
+            <section class="view-panel" id="settings-panel" data-view="settings" data-index="09" aria-labelledby="settings-title" hidden>
+              <header class="view-header">
+                <div class="view-heading">
+                  <h1 id="settings-title" class="type-page">Settings</h1>
+                </div>
+                <div class="view-orbit" aria-hidden="true">
+                  <span class="view-orbit-index">09</span>
+                  <span class="view-orbit-disc"><span class="view-orbit-core"></span></span>
+                </div>
+              </header>
+              <div class="empty-state">
+                <span class="empty-state-mark" aria-hidden="true"></span>
+                <h2 class="type-section">Appearance, playback, and storage</h2>
+                <p class="type-secondary">Settings will live here in a future phase.</p>
+              </div>
+            </section>
+          </main>
+
+          <p id="shell-status" class="visually-hidden" role="status" aria-live="polite"></p>
+          <p id="appearance-status" class="visually-hidden" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

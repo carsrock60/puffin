@@ -1,0 +1,197 @@
+/* Puffin Design System — Reference Tokens (DaisyUI v5 aligned, Light + Dark + 5 Accents)
+ * Source of truth: workspace-root DESIGN.md
+ * Default identity: refined charcoal + muted lime (dark), warm paper + deep olive-lime (light).
+ * Keep all names synchronized with web/public/appearance.js and web/test/appearance.test.js.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Typography */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --type-page: clamp(1.85rem, 3.2vw, 2.5rem);
+  --type-hero: clamp(2.9rem, 6.4vw, 5.25rem);
+  --type-feature: clamp(1.6rem, 2.6vw, 2.15rem);
+  --type-section: clamp(1.15rem, 1.8vw, 1.4rem);
+  --type-card-title: 0.95rem;
+  --type-body: 0.9375rem;
+  --type-secondary: 0.8125rem;
+  --type-caption: 0.75rem;
+  --type-eyebrow: 0.6875rem;
+  --type-kpi: clamp(1.5rem, 2.4vw, 2rem);
+
+  /* Spacing (4px base unit) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+
+  /* Radii */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-pill: 999px;
+  --control-radius: var(--radius-md);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+
+  /* Neutrals — Light (warm paper) */
+  --page: #fafafa;
+  --surface: #ffffff;
+  --surface-elevated: #ffffff;
+  --surface-sunken: #f7f7f6;
+  --text: #141414;
+  --muted: #71717a;
+  --text-subtle: #7c7c85;
+  --border: #eaeaea;
+  --border-strong: #d4d4d8;
+
+  /* Default Accent — Puffin Lime (deep olive-lime) */
+  --accent: #4d7c0f;
+  --accent-hover: #3f6212;
+  --accent-soft: #f0f6e6;
+  --accent-contrast: #ffffff;
+
+  /* Semantic Status — Light */
+  --success: #1f7a4d;
+  --success-soft: #e6f4ec;
+  --warning: #9a5b04;
+  --warning-soft: #fdf1dc;
+  --danger: #b52d36;
+  --danger-soft: #fcebec;
+  --info: #256384;
+  --info-soft: #e7f2f8;
+
+  /* Ambient artwork glow tones (dominant color per sample cover; desktop/laptop only) */
+  --glow-harbor-lights: #2a5e6b;
+  --glow-low-tide: #6f9d93;
+  --glow-copper-sky: #d97852;
+
+  /* Disabled — Light (explicit readable contrast, not opacity alone) */
+  --disabled-bg: #f1f1f2;
+  --disabled-text: #6b6b73;
+  --disabled-border: #dcdce0;
+
+  /* Z-Index Layers */
+  --z-base: 0;
+  --z-sticky: 10;
+  --z-sidebar: 20;
+  --z-player: 30;
+  --z-popover: 50;
+  --z-dialog: 60;
+  --z-theater: 70;
+
+  /* Elevation — Light */
+  --shadow-resting: 0 1px 2px rgb(20 20 20 / 0.04);
+  --shadow-hover: 0 8px 20px rgb(0 0 0 / 0.12);
+  --shadow-floating: 0 18px 44px rgb(0 0 0 / 0.16);
+  --backdrop-bg: rgb(13 14 16 / 0.48);
+
+  /* DaisyUI v5 semantic alignment */
+  --color-base-100: var(--surface);
+  --color-base-200: var(--page);
+  --color-base-300: var(--surface-sunken);
+  --color-base-content: var(--text);
+  --color-primary: var(--accent);
+  --color-primary-content: var(--accent-contrast);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-error: var(--danger);
+  --color-info: var(--info);
+}
+
+html.dark {
+  color-scheme: dark;
+
+  --page: #0d0e10;
+  --surface: #15171a;
+  --surface-elevated: #1c2024;
+  --surface-sunken: #090a0c;
+  --text: #f2f3f5;
+  --muted: #8b929e;
+  --text-subtle: #6f7783;
+  --border: #23262b;
+  --border-strong: #343941;
+
+  --accent: #a3e635;
+  --accent-hover: #bef264;
+  --accent-soft: #1f2a12;
+  --accent-contrast: #0d0e10;
+
+  --success: #6fd09b;
+  --success-soft: #1a3426;
+  --warning: #f0be6a;
+  --warning-soft: #3a2d15;
+  --danger: #f28b92;
+  --danger-soft: #422124;
+  --info: #8bc4e0;
+  --info-soft: #1c323f;
+
+  --disabled-bg: #181b1f;
+  --disabled-text: #757d89;
+  --disabled-border: #2b3037;
+
+  --shadow-resting: none;
+  --shadow-hover: 0 8px 20px rgb(0 0 0 / 0.35);
+  --shadow-floating: 0 20px 50px rgb(0 0 0 / 0.5);
+  --backdrop-bg: rgb(0 0 0 / 0.62);
+}
+
+/* Persisted Accent Palettes (appearance.js) */
+html[data-accent="lime"] { --accent: #4d7c0f; --accent-hover: #3f6212; --accent-soft: #f0f6e6; --accent-contrast: #ffffff; }
+html[data-accent="violet"] { --accent: #633f91; --accent-hover: #4f3175; --accent-soft: #efeaf6; --accent-contrast: #ffffff; }
+html[data-accent="emerald"] { --accent: #1e664b; --accent-hover: #17523c; --accent-soft: #e4f2eb; --accent-contrast: #ffffff; }
+html[data-accent="rose"] { --accent: #9c324e; --accent-hover: #7e283f; --accent-soft: #f9e9ee; --accent-contrast: #ffffff; }
+html[data-accent="amber"] { --accent: #7d4d05; --accent-hover: #643d04; --accent-soft: #f8edd9; --accent-contrast: #ffffff; }
+
+html.dark[data-accent="lime"] { --accent: #a3e635; --accent-hover: #bef264; --accent-soft: #1f2a12; --accent-contrast: #0d0e10; }
+html.dark[data-accent="violet"] { --accent: #ceb2f8; --accent-hover: #dcc9fb; --accent-soft: #342842; --accent-contrast: #21132d; }
+html.dark[data-accent="emerald"] { --accent: #8cd4af; --accent-hover: #a5e0c2; --accent-soft: #1f362b; --accent-contrast: #0f261b; }
+html.dark[data-accent="rose"] { --accent: #f0aec0; --accent-hover: #f7c7d4; --accent-soft: #42262f; --accent-contrast: #2d121b; }
+html.dark[data-accent="amber"] { --accent: #ecc172; --accent-hover: #f3d493; --accent-soft: #3f331f; --accent-contrast: #281a06; }
+
+/* Focus-visible standard */
+:is(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Reduced Motion (both OS preference and Puffin preference)
+ * Disable nonessential animations/transitions and explicitly stop skeleton shimmer.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .discover-skeleton,
+  .skeleton,
+  [data-skeleton] {
+    animation: none !important;
+    background: var(--surface-sunken) !important;
+  }
+}
+
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+html[data-reduce-motion="true"] :is(.discover-skeleton, .skeleton, [data-skeleton]) {
+  animation: none !important;
+  background: var(--surface-sunken) !important;
+}

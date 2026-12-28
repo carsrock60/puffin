@@ -1,0 +1,39 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "web": {
+      "root": "web",
+      "framework": "vite"
+    },
+    "smart_fill": {
+      "root": "groq-service",
+      "framework": "fastapi",
+      "entrypoint": "main:app"
+    },
+    "discover": {
+      "root": "discover-service",
+      "framework": "fastapi",
+      "entrypoint": "main:app"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/discover/(.*)",
+      "destination": {
+        "service": "discover"
+      }
+    },
+    {
+      "source": "/api/smart-fill/(.*)",
+      "destination": {
+        "service": "smart_fill"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "web"
+      }
+    }
+  ]
+}

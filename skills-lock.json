@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "stop-describing-ui": {
+      "commit": "251a859f6e40645030e1ae69fa4b501c851eac9c",
+      "computedHash": "2412dcf96fb705159a157bce1efce2034b7c06649f254d9f778868b409ac110e",
+      "skillPath": "skills/stop-describing-ui/SKILL.md",
+      "source": "artouc/stop-describing-ui",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
