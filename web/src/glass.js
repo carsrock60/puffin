@@ -67,21 +67,11 @@ export function initLiquidGlass(doc = document, win = window) {
     if (!width || !height) return;
     const styles = win.getComputedStyle(docEl);
     const page = styles.getPropertyValue('--page').trim() || 'rgb(250, 250, 250)';
-    const accent = styles.getPropertyValue('--accent').trim();
+    // Flat page tone only: the shader refracts a clean neutral stage so no
+    // accent wash tints the shell. The hover ambient glow is a separate layer.
     ctx.save();
     ctx.fillStyle = page;
     ctx.fillRect(0, 0, width, height);
-    if (accent) {
-      const cx = width * 0.82;
-      const cy = height * 0.04;
-      const radius = Math.max(width, height) * 0.78;
-      const gradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
-      gradient.addColorStop(0, accent);
-      gradient.addColorStop(1, 'transparent');
-      ctx.globalAlpha = docEl.classList.contains('dark') ? 0.1 : 0.08;
-      ctx.fillStyle = gradient;
-      ctx.fillRect(0, 0, width, height);
-    }
     ctx.restore();
   }
 

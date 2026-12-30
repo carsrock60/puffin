@@ -322,5 +322,117 @@ class DownloadStageTests(unittest.TestCase):
                 app.JOBS.pop(job_id, None)
 
 
+class SearchGuardTests(unittest.TestCase):
+    class FakeHandler(app.PuffinHandler):
+        def __init__(self, client_ip="203.0.113.10", forwarded=None):
+            self.headers = {"X-Forwarded-For": forwarded} if forwarded else {}
+            self.client_address = (client_ip, 54321)
+            self.responses = []
+
+        def _json(self, status, payload, headers=None):
+            self.responses.append((status, payload, headers or {}))
+
+    def setUp(self):
+        app._search_reset_state()
+        self.patches = [
+            patch.object(app, "SEARCH_RATE_MAX_REQUESTS", 3),
+            patch.object(app, "SEARCH_RATE_WINDOW_SECONDS", 60.0),
+            patch.object(app, "SEARCH_COOLDOWN_SECONDS", 2.0),
+            patch.object(app, "SEARCH_CACHE_TTL_SECONDS", 180.0),
+            patch.object(app, "SEARCH_CACHE_MAX_ENTRIES", 2),
+            patch.object(app, "SEARCH_QUEUE_TIMEOUT_SECONDS", 0.2),
+        ]
+        for item in self.patches:
+            item.start()
+        self.addCleanup(app._search_reset_state)
+        for item in self.patches:
+            self.addCleanup(item.stop)
+
+    def test_per_client_rate_limit_uses_sliding_window(self):
+        self.assertTrue(app._search_rate_check("a", now=100.0)[0])
+        self.assertTrue(app._search_rate_check("a", now=110.0)[0])
+        self.assertTrue(app._search_rate_check("a", now=120.0)[0])
+        allowed, retry_after = app._search_rate_check("a", now=130.0)
+        self.assertFalse(allowed)
+        self.assertAlmostEqual(retry_after, 30.0, places=3)
+        self.assertTrue(app._search_rate_check("b", now=130.0)[0])
+        # Window slides: the first request (t=100) expires at t=160.
+        self.assertTrue(app._search_rate_check("a", now=160.0)[0])
+
+    def test_cooldown_is_atomic_per_client(self):
+        self.assertEqual(app._search_reserve_spawn("a", now=100.0), 0.0)
+        remaining = app._search_reserve_spawn("a", now=100.5)
+        self.assertAlmostEqual(remaining, 1.5, places=3)
+        self.assertEqual(app._search_reserve_spawn("b", now=100.5), 0.0)
+        self.assertEqual(app._search_reserve_spawn("a", now=102.0), 0.0)
+
+    def test_cache_expires_and_is_bounded(self):
+        app._search_cache_set("first", [{"id": "1"}])
+        app._search_cache_set("second", [{"id": "2"}])
+        app._search_cache_set("third", [{"id": "3"}])
+        self.assertIsNone(app._search_cache_get("first"))
+        self.assertEqual(app._search_cache_get("second"), [{"id": "2"}])
+        # Cached copies must not leak mutations into the cache.
+        copied = app._search_cache_get("second")
+        copied[0]["id"] = "changed"
+        self.assertEqual(app._search_cache_get("second"), [{"id": "2"}])
+        with patch.object(app, "SEARCH_CACHE_TTL_SECONDS", 0.0):
+            app._search_cache_set("expiring", [{"id": "4"}])
+        self.assertIsNone(app._search_cache_get("expiring"))
+
+    def test_handler_serves_cached_search_and_rejects_cooldown_and_rate_limit(self):
+        with patch.object(app, "_search_youtube", return_value=[{"id": "v1"}]) as search:
+            first = self.FakeHandler()
+            first._handle_search("lofi beats")
+            self.assertEqual(first.responses[-1][0], 200)
+            self.assertFalse(first.responses[-1][1]["cached"])
+            self.assertEqual(search.call_count, 1)
+
+            cached = self.FakeHandler()
+            cached._handle_search("lofi beats")
+            self.assertEqual(cached.responses[-1][0], 200)
+            self.assertTrue(cached.responses[-1][1]["cached"])
+            self.assertEqual(search.call_count, 1)
+
+            cooling = self.FakeHandler()
+            cooling._handle_search("different query")
+            self.assertEqual(cooling.responses[-1][0], 429)
+            self.assertIn("Retry-After", cooling.responses[-1][2])
+
+            other_client = self.FakeHandler(client_ip="203.0.113.99")
+            other_client._handle_search("different query")
+            self.assertEqual(other_client.responses[-1][0], 200)
+            self.assertEqual(search.call_count, 2)
+
+            # Same client issuing fresh queries exhausts its request window.
+            limited = self.FakeHandler()
+            limited._handle_search("one")
+            self.assertEqual(limited.responses[-1][0], 429)
+            self.assertIn("Too many searches", limited.responses[-1][1]["error"])
+
+    def test_handler_reports_busy_when_no_search_slot_frees_up(self):
+        handler = self.FakeHandler()
+        self.assertTrue(app.SEARCH_SEMAPHORE.acquire(timeout=0))
+        try:
+            with patch.object(app, "_search_youtube") as search:
+                handler._handle_search("queued")
+            search.assert_not_called()
+            self.assertEqual(handler.responses[-1][0], 503)
+            self.assertEqual(handler.responses[-1][2].get("Retry-After"), "2")
+        finally:
+            app.SEARCH_SEMAPHORE.release()
+
+    def test_handler_forwards_client_ip_for_per_client_limits(self):
+        handler = self.FakeHandler(forwarded="198.51.100.7, 10.0.0.1")
+        self.assertEqual(handler._search_client_key(), "198.51.100.7")
+
+    def test_search_subprocess_has_explicit_timeout(self):
+        completed = type("Completed", (), {"stdout": '{"entries": []}'})()
+        with patch.object(app, "SEARCH_TIMEOUT_SECONDS", 12.0), patch.object(app.subprocess, "run", return_value=completed) as run:
+            self.assertEqual(app._search_youtube("query"), [])
+        self.assertEqual(run.call_args.kwargs["timeout"], 12.0)
+        self.assertTrue(run.call_args.kwargs["check"])
+
+
 if __name__ == "__main__":
     unittest.main()

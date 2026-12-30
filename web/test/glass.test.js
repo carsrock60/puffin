@@ -132,7 +132,7 @@ describe('liquid glass material layer', () => {
     expect(els).toContain(document.querySelector('.nav-lens'));
     expect(glass.added.every((handle) => handle.opts.locked === true)).toBe(true);
 
-    // bgRenderer paints the page tone and accent wash.
+    // bgRenderer paints the flat page tone only (no accent wash).
     const calls = [];
     const ctx = {
       save() {}, restore() {},
@@ -140,7 +140,8 @@ describe('liquid glass material layer', () => {
       createRadialGradient: () => ({ addColorStop() {} }),
     };
     glass.options.bgRenderer(ctx, 800, 600);
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toEqual([0, 0, 800, 600]);
 
     // Tab changes trigger a recapture.
     const before = glass.captures;

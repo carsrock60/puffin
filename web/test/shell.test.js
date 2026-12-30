@@ -285,6 +285,153 @@ describe('Phase 1 app shell', () => {
     expect(label.textContent).toBe('Online');
   });
 
+  it('renders primary navigation as real links with hash destinations', () => {
+    const { document } = createShell();
+    const links = Array.from(document.querySelectorAll('.nav-button[data-view]'));
+    expect(links).toHaveLength(9);
+    for (const link of links) {
+      expect(link.tagName).toBe('A');
+      expect(link.getAttribute('href')).toBe(`#${link.dataset.view}`);
+      expect(link.hasAttribute('role')).toBe(false);
+    }
+    expect(document.querySelector('.sidebar-brand').getAttribute('href')).toBe('#discover');
+    expect(document.getElementById('settings-open').getAttribute('href')).toBe('#settings');
+    expect(document.querySelectorAll('.view-panel[data-index]')).toHaveLength(0);
+    expect(document.querySelectorAll('.view-orbit')).toHaveLength(0);
+  });
+
+  it('pushes history entries for view navigation and follows Back/Forward', async () => {
+    const { window, document } = createShell();
+    const startLength = window.history.length;
+    expect(window.location.hash).toBe('#discover');
+
+    document.querySelector('.nav-button[data-view="library"]').click();
+    expect(window.location.hash).toBe('#library');
+    expect(window.history.length).toBe(startLength + 1);
+
+    document.querySelector('.nav-button[data-view="home"]').click();
+    expect(window.location.hash).toBe('#home');
+    expect(window.history.length).toBe(startLength + 2);
+
+    window.history.back();
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(window.location.hash).toBe('#library');
+    expect(document.getElementById('play-panel').hidden).toBe(false);
+    expect(document.querySelector('.nav-button[data-view="library"]').getAttribute('aria-current')).toBe('page');
+
+    window.history.back();
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(window.location.hash).toBe('#discover');
+    expect(document.getElementById('discover-panel').hidden).toBe(false);
+  });
+
+  it('ignores panel-level data-view attributes when a nested click navigates elsewhere', () => {
+    const { document } = createShell();
+    document.querySelector('.nav-button[data-view="home"]').click();
+    expect(document.getElementById('home-panel').hidden).toBe(false);
+
+    const control = document.createElement('button');
+    document.getElementById('home-panel').appendChild(control);
+    let navigated = false;
+    control.addEventListener('click', () => {
+      if (navigated) return;
+      navigated = true;
+      document.querySelector('.nav-button[data-view="library"]').click();
+    });
+    control.click();
+
+    expect(document.getElementById('play-panel').hidden).toBe(false);
+    expect(document.getElementById('home-panel').hidden).toBe(true);
+    expect(document.querySelector('.nav-button[data-view="library"]').getAttribute('aria-current')).toBe('page');
+  });
+
+  it('lets modified link clicks fall through to the browser instead of hijacking them', () => {
+    const { window, document } = createShell();
+    const library = document.querySelector('.nav-button[data-view="library"]');
+    const event = new window.MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true });
+    library.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(document.getElementById('play-panel').hidden).toBe(true);
+  });
+
+  it('treats elements hidden through CSS, display, or visibility as non-focusable in the drawer trap', () => {
+    const { window, document } = createShell({ desktop: false });
+    const menuOpen = document.getElementById('mobile-menu-open');
+    const brand = document.querySelector('.sidebar-brand');
+    const settings = document.getElementById('settings-open');
+    const footer = settings.closest('.sidebar-footer');
+    const pinnedAction = document.querySelector('.pinned-empty-action');
+
+    menuOpen.click();
+
+    // CSS display:none on one control and visibility:hidden on its container.
+    settings.style.display = 'none';
+    footer.style.visibility = 'hidden';
+    pinnedAction.style.visibility = 'hidden';
+
+    // Last focusable is now Stats; Tab from it must wrap to the first control (brand).
+    const stats = document.querySelector('.nav-button[data-view="stats"]');
+    stats.focus();
+    key(window, stats, 'Tab');
+    expect(document.activeElement).toBe(brand);
+
+    // Shift+Tab from the first focusable wraps to the last *visible* control, not Settings.
+    key(window, brand, 'Tab', { shiftKey: true });
+    expect(document.activeElement).toBe(stats);
+    expect(document.activeElement).not.toBe(settings);
+  });
+
+  it('restores focus to the menu button after closing with the close button', () => {
+    const { document } = createShell({ desktop: false });
+    const menuOpen = document.getElementById('mobile-menu-open');
+    const close = document.getElementById('mobile-menu-close');
+    menuOpen.focus();
+    menuOpen.click();
+    expect(document.activeElement).toBe(close);
+    close.click();
+    expect(document.querySelector('.app-shell').dataset.drawerOpen).toBe('false');
+    expect(document.activeElement).toBe(menuOpen);
+  });
+
+  it('moves focus to a visible sidebar control when an open drawer resizes to desktop', () => {
+    const { document, desktopMql } = createShell({ desktop: false });
+    const menuOpen = document.getElementById('mobile-menu-open');
+    const close = document.getElementById('mobile-menu-close');
+    menuOpen.click();
+    expect(document.activeElement).toBe(close);
+
+    desktopMql.setMatches(true);
+    expect(document.querySelector('.app-shell').dataset.drawerOpen).toBe('false');
+    expect(document.querySelector('.app-main').hasAttribute('inert')).toBe(false);
+    expect(document.activeElement).not.toBe(menuOpen);
+    expect(document.activeElement).not.toBe(close);
+    expect(document.activeElement.classList.contains('nav-button')).toBe(true);
+    expect(document.activeElement.dataset.view).toBe('discover');
+  });
+
+  it('keeps 25 pinned playlists with long names navigable in the sidebar', () => {
+    const { document } = createShell();
+    const list = document.getElementById('pinned-playlists');
+    list.textContent = '';
+    for (let i = 1; i <= 25; i += 1) {
+      const li = document.createElement('li');
+      const link = document.createElement('a');
+      link.className = 'pinned-link';
+      link.href = '#library';
+      link.dataset.view = 'library';
+      const name = document.createElement('span');
+      name.className = 'pinned-name';
+      name.textContent = `Playlist ${i} — a deliberately very long playlist name that must truncate cleanly`;
+      name.title = name.textContent;
+      link.append(name);
+      li.append(link);
+      list.append(li);
+    }
+    expect(list.children).toHaveLength(25);
+    list.lastElementChild.querySelector('a').click();
+    expect(document.getElementById('play-panel').hidden).toBe(false);
+  });
+
   it('wires #theme-toggle to the appearance contract and persists theme changes', () => {
     const { document, window } = createShell();
     const toggle = document.getElementById('theme-toggle');

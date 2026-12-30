@@ -37,7 +37,6 @@ export function initShell(doc = document, win = window) {
   const topbar = doc.querySelector('.topbar');
   const sidebarNav = sidebar.querySelector('.sidebar-nav');
   const navLens = sidebar.querySelector('.nav-lens');
-  const mainContent = doc.getElementById('main-content');
   const shellStatus = doc.getElementById('shell-status');
   const topbarLabel = doc.getElementById('topbar-view-label');
   if (!shellEl || !sidebar) return null;
@@ -47,11 +46,12 @@ export function initShell(doc = document, win = window) {
     : null;
   const isDesktop = () => (desktopMedia ? desktopMedia.matches : false);
 
-  const navButtons = Array.from(doc.querySelectorAll('.nav-button[data-view]'));
+  const navLinks = Array.from(doc.querySelectorAll('.nav-button[data-view]'));
   const viewEntries = Object.entries(SHELL_VIEWS);
   let currentView = null;
   let collapsed = readCollapsed();
   let drawerOpen = false;
+  let drawerReturnFocus = null;
 
   function announce(message) {
     if (!shellStatus) return;
@@ -88,14 +88,14 @@ export function initShell(doc = document, win = window) {
       collapseBtn.setAttribute('title', label);
     }
 
-    for (const button of navButtons) {
-      const label = button.dataset.label || button.textContent.trim();
+    for (const link of navLinks) {
+      const label = link.dataset.label || link.textContent.trim();
       if (collapsed && desktop) {
-        button.setAttribute('aria-label', label);
-        button.setAttribute('title', label);
+        link.setAttribute('aria-label', label);
+        link.setAttribute('title', label);
       } else {
-        button.removeAttribute('aria-label');
-        button.removeAttribute('title');
+        link.removeAttribute('aria-label');
+        link.removeAttribute('title');
       }
     }
   }
@@ -109,16 +109,40 @@ export function initShell(doc = document, win = window) {
     return collapsed;
   }
 
+  /* True only when the element can actually receive focus: it is not hidden
+     via attributes, and neither it nor an ancestor is display:none or
+     visibility:hidden in the computed style. This skips navigation labels
+     hidden by CSS in the collapsed rail and controls hidden at breakpoints. */
+  function isElementFocusable(el) {
+    if (!el || el.nodeType !== 1) return false;
+    if (el.hidden || el.closest('[hidden]')) return false;
+    if (el.getAttribute('aria-hidden') === 'true' || el.closest('[aria-hidden="true"]')) return false;
+    if (el.hasAttribute('disabled')) return false;
+    if (el.getAttribute('aria-disabled') === 'true') return false;
+    if (el === collapseBtn && !isDesktop()) return false;
+    if (el === menuClose && isDesktop()) return false;
+
+    let node = el;
+    while (node && node.nodeType === 1) {
+      if (win && typeof win.getComputedStyle === 'function') {
+        let style = null;
+        try {
+          style = win.getComputedStyle(node);
+        } catch (error) {
+          style = null;
+        }
+        if (style && (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse')) {
+          return false;
+        }
+      }
+      node = node.parentElement;
+    }
+    return true;
+  }
+
   function getFocusable() {
     if (!sidebar) return [];
-    const desktop = isDesktop();
-    return Array.from(sidebar.querySelectorAll(FOCUSABLE_SELECTOR)).filter((el) => {
-      if (el.hidden || el.closest('[hidden]')) return false;
-      if (el.getAttribute('aria-hidden') === 'true') return false;
-      if (el === collapseBtn && !desktop) return false;
-      if (el === menuClose && desktop) return false;
-      return true;
-    });
+    return Array.from(sidebar.querySelectorAll(FOCUSABLE_SELECTOR)).filter(isElementFocusable);
   }
 
   function setMainInert(inert) {
@@ -148,23 +172,23 @@ export function initShell(doc = document, win = window) {
 
   function updateLens() {
     if (!sidebarNav || !navLens) return;
-    const activeButton = sidebarNav.querySelector('.nav-button[aria-current="page"]');
-    if (!activeButton) {
+    const activeLink = sidebarNav.querySelector('.nav-button[aria-current="page"]');
+    if (!activeLink) {
       hideLens();
       return;
     }
     const navRect = sidebarNav.getBoundingClientRect();
-    const btnRect = activeButton.getBoundingClientRect();
-    if (!navRect.width || !navRect.height || !btnRect.width || !btnRect.height) {
+    const linkRect = activeLink.getBoundingClientRect();
+    if (!navRect.width || !navRect.height || !linkRect.width || !linkRect.height) {
       hideLens();
       return;
     }
-    const x = btnRect.left - navRect.left + sidebarNav.scrollLeft;
-    const y = btnRect.top - navRect.top + sidebarNav.scrollTop;
+    const x = linkRect.left - navRect.left + sidebarNav.scrollLeft;
+    const y = linkRect.top - navRect.top + sidebarNav.scrollTop;
     navLens.style.setProperty('--lens-x', `${x.toFixed(2)}px`);
     navLens.style.setProperty('--lens-y', `${y.toFixed(2)}px`);
-    navLens.style.setProperty('--lens-w', `${btnRect.width.toFixed(2)}px`);
-    navLens.style.setProperty('--lens-h', `${btnRect.height.toFixed(2)}px`);
+    navLens.style.setProperty('--lens-w', `${linkRect.width.toFixed(2)}px`);
+    navLens.style.setProperty('--lens-h', `${linkRect.height.toFixed(2)}px`);
     sidebarNav.dataset.lensReady = 'true';
   }
 
@@ -196,6 +220,7 @@ export function initShell(doc = document, win = window) {
   function openDrawer() {
     if (isDesktop() || drawerOpen) return false;
     drawerOpen = true;
+    drawerReturnFocus = (menuOpen && typeof menuOpen.focus === 'function') ? menuOpen : doc.activeElement;
     shellEl.dataset.drawerOpen = 'true';
     if (menuOpen) menuOpen.setAttribute('aria-expanded', 'true');
     doc.documentElement.classList.add('drawer-open');
@@ -212,8 +237,10 @@ export function initShell(doc = document, win = window) {
     if (menuOpen) menuOpen.setAttribute('aria-expanded', 'false');
     doc.documentElement.classList.remove('drawer-open');
     setMainInert(false);
-    if (options.restoreFocus !== false && menuOpen && typeof menuOpen.focus === 'function') {
-      menuOpen.focus();
+    const returnTarget = drawerReturnFocus || menuOpen;
+    drawerReturnFocus = null;
+    if (options.restoreFocus !== false && returnTarget && typeof returnTarget.focus === 'function' && isElementFocusable(returnTarget)) {
+      returnTarget.focus();
     }
     return true;
   }
@@ -227,12 +254,28 @@ export function initShell(doc = document, win = window) {
     return event;
   }
 
+  function writeHistory(view, mode) {
+    if (!win || !win.history || mode === 'none') return;
+    const nextHash = `#${view}`;
+    if (win.location && win.location.hash === nextHash) return;
+    try {
+      if (mode === 'push' && typeof win.history.pushState === 'function') {
+        win.history.pushState({ view }, '', nextHash);
+      } else if (typeof win.history.replaceState === 'function') {
+        win.history.replaceState(null, '', nextHash);
+      }
+    } catch (error) {
+      /* History updates can be blocked in sandboxed documents; navigation still works. */
+    }
+  }
+
   function setView(view, options = {}) {
     const entry = SHELL_VIEWS[view];
     if (!entry) return false;
     const panel = doc.getElementById(entry.panel);
     if (!panel) return false;
 
+    const changed = currentView !== view;
     currentView = view;
 
     for (const [key, candidate] of viewEntries) {
@@ -244,26 +287,24 @@ export function initShell(doc = document, win = window) {
       else target.setAttribute('aria-hidden', 'true');
     }
 
-    for (const button of navButtons) {
-      if (button.dataset.view === view) button.setAttribute('aria-current', 'page');
-      else button.removeAttribute('aria-current');
+    for (const link of navLinks) {
+      if (link.dataset.view === view) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
     }
 
     if (topbarLabel) topbarLabel.textContent = entry.label;
     doc.title = view === 'discover' ? 'Puffin' : `${entry.label} · Puffin`;
 
-    if (options.updateHash !== false && win && win.history && typeof win.history.replaceState === 'function') {
-      try {
-        win.history.replaceState(null, '', `#${view}`);
-      } catch (error) {
-        /* History updates can be blocked in sandboxed documents; navigation still works. */
-      }
+    if (options.history) {
+      writeHistory(view, options.history);
+    } else if (options.updateHash !== false) {
+      writeHistory(view, 'replace');
     }
 
     doc.dispatchEvent(createTabEvent({ tab: view, view, panel }));
     scheduleLens();
 
-    if (options.announce !== false) announce(`Navigated to ${entry.label}`);
+    if (options.announce !== false && (changed || options.forceAnnounce)) announce(`Navigated to ${entry.label}`);
     if (options.closeDrawer !== false && drawerOpen) closeDrawer({ restoreFocus: true });
     return true;
   }
@@ -272,9 +313,20 @@ export function initShell(doc = document, win = window) {
     const target = event.target;
     if (!target || typeof target.closest !== 'function') return;
     const trigger = target.closest('[data-view]');
-    if (!trigger || !SHELL_VIEWS[trigger.dataset.view]) return;
-    if (trigger.tagName === 'A') event.preventDefault();
-    setView(trigger.dataset.view);
+    // View panels carry data-view too; ignore them so clicks inside a panel can
+    // programmatically navigate (for example Home -> Library) without bubbling
+    // back through the shell and reverting the new view.
+    if (!trigger || trigger.classList.contains('view-panel') || !SHELL_VIEWS[trigger.dataset.view]) return;
+    const isLink = trigger.tagName === 'A';
+    if (isLink) {
+      // Leave modified clicks (open in new tab/window) to the browser.
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (typeof event.button === 'number' && event.button !== 0) return;
+      if (trigger.target && trigger.target !== '_self') return;
+      event.preventDefault();
+    }
+    const nextView = trigger.dataset.view;
+    setView(nextView, { history: nextView === currentView ? 'none' : 'push' });
   }
 
   function onDocumentKeydown(event) {
@@ -312,8 +364,23 @@ export function initShell(doc = document, win = window) {
     }
   }
 
+  function focusVisibleSidebarControl() {
+    const activeLink = sidebarNav ? sidebarNav.querySelector('.nav-button[aria-current="page"]') : null;
+    for (const candidate of [activeLink, collapseBtn]) {
+      if (candidate && typeof candidate.focus === 'function' && isElementFocusable(candidate)) {
+        candidate.focus();
+        return;
+      }
+    }
+  }
+
   function onMediaChange() {
-    if (isDesktop() && drawerOpen) closeDrawer({ restoreFocus: false });
+    if (isDesktop() && drawerOpen) {
+      const active = doc.activeElement;
+      const focusNeedsHome = active === menuOpen || sidebar.contains(active) || !active || active === doc.body;
+      closeDrawer({ restoreFocus: false });
+      if (focusNeedsHome) focusVisibleSidebarControl();
+    }
     syncCollapsedUi();
     scheduleLens();
   }
@@ -364,21 +431,30 @@ export function initShell(doc = document, win = window) {
     win.addEventListener('offline', renderConnection);
   }
 
-  function onHashChange() {
+  function viewFromLocation() {
     const view = String((win && win.location && win.location.hash) || '').replace(/^#/, '');
-    if (SHELL_VIEWS[view] && view !== currentView) {
-      setView(view, { updateHash: false });
+    return SHELL_VIEWS[view] ? view : null;
+  }
+
+  /* Back/Forward (popstate) and manual hash edits. Pushed history entries let
+     the browser traverse views naturally; this only syncs the visible panel. */
+  function syncViewFromLocation() {
+    const view = viewFromLocation();
+    if (view && view !== currentView) {
+      setView(view, { history: 'none' });
     }
   }
+  const onHistoryTraversal = () => syncViewFromLocation();
+  const onHashChange = () => syncViewFromLocation();
   if (win && typeof win.addEventListener === 'function') {
+    win.addEventListener('popstate', onHistoryTraversal);
     win.addEventListener('hashchange', onHashChange);
   }
 
   syncCollapsedUi();
 
-  const hashView = String((win && win.location && win.location.hash) || '').replace(/^#/, '');
-  const initialView = SHELL_VIEWS[hashView] ? hashView : 'discover';
-  setView(initialView, { updateHash: false, announce: false, closeDrawer: false });
+  const initialView = viewFromLocation() || 'discover';
+  setView(initialView, { history: 'replace', announce: false, closeDrawer: false });
   scheduleLens();
 
   return {
@@ -411,6 +487,7 @@ export function initShell(doc = document, win = window) {
       if (win && typeof win.removeEventListener === 'function') {
         win.removeEventListener('online', renderConnection);
         win.removeEventListener('offline', renderConnection);
+        win.removeEventListener('popstate', onHistoryTraversal);
         win.removeEventListener('hashchange', onHashChange);
         win.removeEventListener('resize', onResize);
       }

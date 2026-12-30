@@ -50,7 +50,7 @@ Every UI change MUST pass these checks before shipping:
 | Default Tailwind/DaisyUI unstyled button colors (`btn-primary` purple) | Semantic Puffin tokens mapped cleanly to DaisyUI theme variables |
 | Arbitrary one-off padding, radius, or font sizes | Tokens from the defined spacing, radius, and type scales below |
 | Fake placeholder photos or generic stock icons | Conservative designed monograms / placeholders when artwork is missing |
-| Decorative eyebrows over every single heading | Restraint: eyebrows only on major top-level media views (`Discover`, `Watch`, `Listen`, `Library`) |
+| Decorative eyebrows above view headings ("BROWSE", "COLLECTION", "AUDIO") | None on view headers — every view opens with a centered, type-only `h1`; rely on type scale and spacing for hierarchy |
 | Explaining the UI with multi-sentence helper paragraphs | Specific verbs, crisp labels, icons, and short scannable hints |
 | Missing empty, loading, error, disabled, or focus states | Explicit styled states for every interactive view and control |
 | Heavy `box-shadow` blobs on flat UI | Hairline borders in light mode; tonal elevation + subtle edge border in dark mode |
@@ -82,7 +82,7 @@ Use `tabular-nums` (`font-variant-numeric: tabular-nums`) on **all** timestamps,
 | `--type-body` | `0.9375rem` (`15px`) | `400` | `1.5` | `0` | Body copy, descriptions, settings text |
 | `--type-secondary` | `0.8125rem` (`13px`) | `450` | `1.4` | `0` | Artist names, subtitles, helper hints, metadata |
 | `--type-caption` | `0.75rem` (`12px`) | `500` | `1.35` | `0.01em` | Timestamps, counts, table headers, badges |
-| `--type-eyebrow` | `0.6875rem` (`11px`) | `650` | `1.2` | `0.09em` | Uppercase section eyebrows (use sparingly) |
+| `--type-eyebrow` | `0.6875rem` (`11px`) | `650` | `1.2` | `0.09em` | Uppercase utility labels only (never above view headers) |
 | `--type-kpi` | `clamp(1.5rem, 2.4vw, 2rem)` | `700` | `1.1` | `-0.03em` | Stats overview numbers (`tabular-nums`) |
 | `--type-lyrics-active` | `clamp(1.35rem, 2.8vw, 1.9rem)` | `700` | `1.35` | `-0.02em` | Current synchronized lyric line |
 | `--type-lyrics` | `clamp(1.15rem, 2.2vw, 1.55rem)` | `500` | `1.45` | `-0.01em` | Inactive synchronized lyric lines |
@@ -112,7 +112,7 @@ All UI rules MUST consume tokens from this section (mirrored in `references/toke
 | `--surface-elevated` | `#ffffff` | `#1c2024` | Popovers, menus, floating player dock |
 | `--surface-sunken` | `#f7f7f6` | `#090a0c` | Segmented control tracks, wells |
 | `--text` | `#141414` | `#f2f3f5` | Primary readable text |
-| `--muted` | `#71717a` | `#8b929e` | Secondary text, labels, icons (WCAG 2.2 AA) |
+| `--muted` | `#5f5f68` | `#8b929e` | Secondary text, labels, icons (WCAG 2.2 AA, including tinted glass surfaces) |
 | `--text-subtle` | `#7c7c85` | `#6f7783` | Decorative separators, subtle captions |
 | `--border` | `#eaeaea` | `#23262b` | Hairline dividers and card outlines |
 | `--border-strong` | `#d4d4d8` | `#343941` | Focused/hovered borders |
@@ -193,23 +193,19 @@ New artwork should add one curated dominant `--glow-<tone>` token rather than sa
 - **Desktop Sidebar Expanded:** `--sidebar-width: 248px`
 - **Desktop Sidebar Collapsed:** `--sidebar-width: 72px`
 - **Topbar Height:** `64px` (Electron desktop shell `[data-desktop-shell]`: `52px`)
-- **Main Content Padding:** `clamp(24px, 3vw, 36px)` top, `clamp(18px, 3.5vw, 56px)` inline, `calc(48px + var(--player-dock-space, 0px))` bottom.
-- **Max Content Widths:**
-  - `Home`: `1160px`
-  - `Discover`, `Watch`, `Listen`: `1440px`
-  - `Download`, `Edit`: `1120px`
-  - `Stats`: `1280px`
-  - `Play / Library`: full width (`100%`) with playlist sidebar (`240px`) + fluid media list
+- **Main Content Padding:** `clamp(20px, 4vh, 36px)` top, `clamp(18px, 3.5vw, 56px)` inline, `calc(48px + var(--player-dock-space, 0px))` bottom.
+- **Max Content Width & Centering (all 9 views):** Every `.view-panel` uses `max-width: 1440px; margin-inline: auto` and the same top padding (Watch is the reference geometry). `.view-header`, `.view-heading`, and `.empty-state` are centered, with no left accent bar and no eyebrow label above the `h1`.
+- **Player Dock Space:** `--player-bar-height: 102px` desktop (single row; 140px two-row tablet, 216px three-row mobile), `--player-dock-inset: 14px` (8px mobile), so `--player-dock-space` reserves the dock plus a 20px gap above content.
 
 ### Liquid Glass Shell Material (Phase 1+)
-The app shell is a **floating glass instrument**: a full-bleed `.app-stage` carries the page, ambient glow, and aurora atmosphere; the sidebar slab and topbar island float above it in liquid glass. Content surfaces stay flat—glass never spreads to cards, wells, or panels.
+The app shell is a **floating glass instrument**: a full-bleed `.app-stage` carries the flat `--page` surface and the hover-only `.ambient-glow`; the sidebar slab and topbar island float above it in liquid glass. Content surfaces stay flat—glass never spreads to cards, wells, or panels. There is **no persistent gradient, aurora, or accent wash** behind content; the stage base is a solid `--page` fill.
 
 - **Geometry:** sidebar slab inset `14px` from the viewport edge (`248px` expanded / `72px` collapsed via `--active-sidebar-width`, radius `30px`); topbar island centered over the content area, `54px` tall, `min-width 340px`, `max-width 560px` desktop / `620px` tablet, full-width minus `10px` insets on mobile, radius `27px`; active-nav pill tracks the current item with `.nav-lens` (`--lens-x/y/w/h`) sliding with `--ease-spring` (`520ms`).
-- **Renderer:** `web/src/glass.js` (`initLiquidGlass`) mounts `@daniluk/liquid-glass` with `bgElement: .app-stage` and a `bgRenderer` fill of `--page` + faint `--accent` radial. Registered elements (max `16`): `.topbar` (layer 0, locked, frost `0.6`), `#app-sidebar` (layer 0, locked, frost `0.68`, desktop `>= 1024px` only), `.nav-lens` (layer 1, locked, frost `0.2`, desktop only). Shared params: `blend 0, refr 2.8, bezelWidth 26, dispStr 0.016, aberr 0, edgeBlur 0.72, frostBlur 18, glassBlur 1.5, frost 0.42, specularOpacity 0.24, specularAngle π/4, mergeOnOverlap true, bgCaptureInterval 140`.
+- **Renderer:** `web/src/glass.js` (`initLiquidGlass`) mounts `@daniluk/liquid-glass` with `bgElement: .app-stage` and a `bgRenderer` that fills flat `--page` only (no accent radial). Registered elements (max `16`): `.topbar` (layer 0, locked, frost `0.6`), `#app-sidebar` (layer 0, locked, frost `0.68`, desktop `>= 1024px` only), `.nav-lens` (layer 1, locked, frost `0.2`, desktop only). Shared params: `blend 0, refr 2.8, bezelWidth 26, dispStr 0.016, aberr 0, edgeBlur 0.72, frostBlur 18, glassBlur 1.5, frost 0.42, specularOpacity 0.24, specularAngle π/4, mergeOnOverlap true, bgCaptureInterval 140`.
 - **Layers & fallback:** the WebGL canvas sits at `z-index: 10`; `.app-shell` creates no stacking context so `.topbar-track` (`11`) and `#app-sidebar` (`20`, scrim `19`) stay above the canvas while stage content stays below. Under `html.glass-ready`, `.topbar` and (on `>= 1024px`) `#app-sidebar` go transparent so the shader shows through; the mobile drawer keeps the CSS glass material above the scrim. `::before` adds a readable translucent veil + hairline inset ring; `::after` adds a pointer-reactive sheen on fine pointers only (`--sheen-x/y/opacity`). `data-glass` records `webgl`, `fallback`, or `reduced`. If WebGL fails or motion is reduced (`prefers-reduced-motion` or `data-reduce-motion="true"`), no canvas is mounted, the CSS glass (`--glass-veil` + `backdrop-filter`) renders instead, and the sheen is disabled. The library's injected focus-ring variables are overridden to `2.5px solid var(--accent)`.
 - **Recapture:** snapshots refresh on `puffin:tab-changed`, sidebar/drawer attribute changes, breakpoint changes, appearance mutations (captures at `140/440/820ms` so theme/accent/density transitions settle), and the library's `140ms` background capture interval.
-- **Shell motion:** view panels enter with a `0/60/110ms` stagger (`puffin-view-enter`, `puffin-rise`, `puffin-orbit-enter`); the decorative `.view-orbit-disc` spins `46s`; `.empty-state-mark` breathes `5.5s`; aurora `.stage-blob` layers drift `26s/34s/40s`; sidebar width `480ms`, drawer `420ms` (`--ease-drawer`), topbar track `480ms`, theme sun/moon stack `480ms`. All of these are explicitly disabled under reduced motion.
-- **Editorial empty states:** no card wells—a hairline gradient rule, breathing accent mark, oversized `--type-feature` headline, quiet body copy, and a decorative `.view-orbit` (`01`–`09` numeral + record disc).
+- **Shell motion:** view panels enter with `puffin-view-enter` (`620ms`), `.view-heading` rises `640ms`, and `.empty-state` rises `640ms` with a `110ms` delay; `.empty-state-mark` breathes `5.5s`; sidebar width `480ms`, drawer `420ms` (`--ease-drawer`), topbar track `480ms`, theme sun/moon stack `480ms`. All of these are explicitly disabled under reduced motion.
+- **Editorial empty states:** no card wells—a short hairline rule, breathing accent mark, `--type-section` headline, quiet centered body copy, and centered action buttons; no eyebrows, no orbit numerals, and no accent wash. All 9 views share the same centered position and spacing.
 
 ### Responsive Design Contract & Breakpoints
 These breakpoints are starting points for layout behavior, not rigid device categories:
@@ -218,7 +214,7 @@ These breakpoints are starting points for layout behavior, not rigid device cate
 | --- | --- | --- |
 | **Desktop** | `>= 1024px` | Full desktop shell; collapsible sidebar (`248px` ↔ `72px`); 4-column media grids where space permits; **4-column Stats KPI strip**; side-by-side playlist sidebar + media list. |
 | **Tablet** | `640px – 1023px` | Collapsible/drawer navigation depending on available width; 3-column media grids; **2-column Stats KPI strip**; tighter inline gutters; comfortable touch targets. |
-| **Mobile** | `< 640px` | Mobile drawer navigation + scrim; topbar shows `#mobile-menu-open`; 2-column compact media grids (1-column featured cards); **2x2 or 1-column Stats KPI strip**; stacked toolbars; full-width primary CTAs in forms/dialogs; `>= 44px` touch targets; player dock spans full width minus `8px` side inset. |
+| **Mobile** | `< 640px` | Mobile drawer navigation + scrim; topbar shows `#mobile-menu-open`; 2-column compact media grids (1-column featured cards); **2x2 or 1-column Stats KPI strip**; stacked toolbars; full-width primary CTAs in forms/dialogs; `>= 44px` touch targets; player dock spans full width minus `8px` side inset in three rows (controls stay `>= 44px`, volume hidden, `216px` height reserved above content). |
 
 ### Interface Density (`html[data-density="comfortable" | "compact"]`)
 - **Comfortable (default):** `.nav-button` min-height `44px`, card padding `20px`, section gap `32px`, list row height `56px`.
@@ -363,7 +359,7 @@ Always honor BOTH `@media (prefers-reduced-motion: reduce)` AND `html[data-reduc
 1. **App Shell (`#app-sidebar`, `.topbar`, `#sidebar-scrim`):**
    - Floating glass sidebar slab (`14px` inset, `30px` radius) over the full-bleed `.app-stage`; grouped nav (`Browse`, `Your Library`, `Tools`), pinned playlists list, bottom `Settings` button.
    - Smooth collapse (`248px` ↔ `72px`) with the sliding `.nav-lens` + `.nav-active-indicator` accent pill bar; mobile drawer uses the CSS glass fallback above `#sidebar-scrim`.
-   - Centered floating topbar island holds `#mobile-menu-open` (mobile only), view dot/label, `#connection-status` (green online / red offline dot/icon), `#theme-toggle`; `.stage-atmosphere` (aurora blobs + grain) and editorial empty states (`.view-orbit`, `.empty-state-mark`) live inside `.app-stage`.
+   - Centered floating topbar island holds `#mobile-menu-open` (mobile only), view dot/label, `#connection-status` (green online / red offline dot/icon), `#theme-toggle`; `.app-stage` is a flat `--page` surface with the hover-only `.ambient-glow` and centered editorial empty states (`.empty-state-mark`) — no aurora blobs, eyebrows, or orbit discs.
    - **Electron Desktop Shell (`discover-service/Puffin/`):** Preserve `[data-desktop-shell]` drag regions, `no-drag` on all interactive controls, `body[data-desktop-platform="darwin"]` macOS traffic-light clearance (`padding-top: 50px`, `padding-left: 70px`), `.window-controls` (win32/linux), `.topbar-menu`, `.desktop-install-button`, and `.update-dot`.
 2. **Discover (`#discover-panel`):**
    - Calm editorial header with Refresh button (`#discover-refresh`).
@@ -395,9 +391,10 @@ Always honor BOTH `@media (prefers-reduced-motion: reduce)` AND `html[data-reduc
    - Highlights strip + 2/3-column ranked list cards (`Most played`, `Top artists`, `Common genres`, `Favorite albums`, `Recently added`).
    - Puffin Activity counts + Recent errors list + honest privacy footnote.
 9. **Player Dock (`#player-dock`, `#media-player`) & Full-Screen Player (`#player-fullscreen`):**
-   - Floating frosted dock aligned to right of sidebar (`left: 248px` / `72px` collapsed / `8px` mobile).
-   - Clear 3-zone grid: Track info + artwork/visualizer | Play/Pause + timeline scrub | Video expand, Shuffle, Repeat, Queue, EQ, Speed, Close.
-   - Full-screen player with generous readable Lyrics pane (active line highlighted cleanly), Queue pane, and embedded Equalizer pane.
+   - Floating frosted dock aligned to the right of the sidebar (`left: calc(inset + active-sidebar + gap)`, right/bottom inset `14px`; `8px` mobile) with hide/reveal control (`#player-reveal`) and polite live status (`#player-status`).
+   - Clear 3-zone grid: Track info (monogram, title, artist, preview badge, visualizer) | Play/Pause + seek scrub + `tabular-nums` timestamps | Shuffle, Repeat/Repeat-one, disabled video expand, Speed, Queue, EQ, Close, plus mute + volume. Desktop single row `102px`; tablet two-row `140px`; mobile three-row `216px` with `>= 44px` hit areas and hidden volume.
+   - Full-screen player (`#player-fullscreen`, manual `role="dialog"` with focus trap, `Escape`, focus restoration, `inert` + `aria-hidden` on `.app-shell`, and scroll lock) with generous readable Lyrics pane (active line highlighted cleanly and scrolled into view; instant under reduced motion), Queue pane, and embedded Equalizer pane. Pane buttons use `aria-pressed` and `aria-controls`.
+   - Player preferences persist under `puffin.player.v1`; embedded 10-band EQ persists under `puffin.equalizer`. The seeded Preview queue is simulated until real library playback lands in Phase 4.
 10. **Video Theater (`#video-theater`):**
     - Full-bleed dark `<dialog>` theater with auto-hiding top/bottom gradient overlays on 3s inactivity.
     - High-contrast subtitle overlay (`#video-subtitle-overlay`) with crisp dark backing scrim.
@@ -439,7 +436,7 @@ Always honor BOTH `@media (prefers-reduced-motion: reduce)` AND `html[data-reduc
   - `puffin.sidebarCollapsed`
   - `puffin.discover.cache.v1`
   - `puffin.discover.seen.v1`
-  - Player state key managed in `main.js`
+  - `puffin.player.v1` (`PLAYER_STATE_KEY` in `web/src/main.js` and `web/src/player.js`: `{ volume, muted, speed, shuffle, repeat }`)
 - **Custom DOM Events:** `puffin:tab-changed` (dispatched by `main.js`, consumed by `stats.js`, `watch.js`, `listen.js`, `edit.js`, `discover.js`).
 
 ### Appearance Script Contract (`public/appearance.js`)

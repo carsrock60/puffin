@@ -5,6 +5,7 @@ from __future__ import annotations
 import functools
 import json
 import logging
+import math
 import mimetypes
 import os
 import re
@@ -15,6 +16,7 @@ import sys
 import threading
 import time
 import uuid
+from collections import OrderedDict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlsplit
@@ -30,6 +32,22 @@ YTDLP_STALL_SECONDS = int(os.environ.get("PUFFIN_YTDLP_STALL_SECONDS", "180"))
 YTDLP_SOCKET_TIMEOUT = int(os.environ.get("PUFFIN_YTDLP_SOCKET_TIMEOUT", "20"))
 SUBTITLE_TIMEOUT_SECONDS = int(os.environ.get("PUFFIN_SUBTITLE_TIMEOUT_SECONDS", "45"))
 VIDEO_QUALITY_OPTIONS = (240, 360, 480, 720, 1080, 1440, 2160)
+
+# /api/search guards: YouTube search spawns a full yt-dlp process, which is
+# expensive on a Raspberry Pi. Keep searches cached, limited per client, and
+# serialized so concurrent callers cannot pile up subprocesses.
+SEARCH_TIMEOUT_SECONDS = float(os.environ.get("PUFFIN_SEARCH_TIMEOUT_SECONDS", "30"))
+SEARCH_CACHE_TTL_SECONDS = float(os.environ.get("PUFFIN_SEARCH_CACHE_TTL_SECONDS", "180"))
+SEARCH_CACHE_MAX_ENTRIES = int(os.environ.get("PUFFIN_SEARCH_CACHE_MAX_ENTRIES", "64"))
+SEARCH_COOLDOWN_SECONDS = float(os.environ.get("PUFFIN_SEARCH_COOLDOWN_SECONDS", "2"))
+SEARCH_RATE_WINDOW_SECONDS = float(os.environ.get("PUFFIN_SEARCH_RATE_WINDOW_SECONDS", "60"))
+SEARCH_RATE_MAX_REQUESTS = int(os.environ.get("PUFFIN_SEARCH_RATE_MAX_REQUESTS", "10"))
+SEARCH_MAX_CONCURRENT = max(1, int(os.environ.get("PUFFIN_SEARCH_MAX_CONCURRENT", "1")))
+SEARCH_QUEUE_TIMEOUT_SECONDS = float(os.environ.get("PUFFIN_SEARCH_QUEUE_TIMEOUT_SECONDS", "8"))
+SEARCH_SEMAPHORE = threading.BoundedSemaphore(SEARCH_MAX_CONCURRENT)
+SEARCH_LOCK = threading.Lock()
+SEARCH_CACHE: "OrderedDict[str, tuple[float, list[dict]]]" = OrderedDict()
+SEARCH_CLIENTS: dict[str, dict] = {}
 ALLOWED_ORIGINS = {
     origin.strip().rstrip("/")
     for origin in os.environ.get("PUFFIN_ALLOWED_ORIGINS", "http://localhost:5173").split(",")
@@ -469,7 +487,14 @@ def _search_youtube(query: str) -> list[dict]:
         "--no-warnings",
         f"ytsearch10:{query}",
     )
-    result = subprocess.run(command, capture_output=True, text=True, timeout=30, check=True, env=_yt_dlp_environment())
+    result = subprocess.run(
+        command,
+        capture_output=True,
+        text=True,
+        timeout=SEARCH_TIMEOUT_SECONDS,
+        check=True,
+        env=_yt_dlp_environment(),
+    )
     payload = json.loads(result.stdout)
     videos = []
     for entry in payload.get("entries") or []:
@@ -489,6 +514,90 @@ def _search_youtube(query: str) -> list[dict]:
         if len(videos) == 10:
             break
     return videos
+
+
+def _search_reset_state() -> None:
+    """Clear search cache and per-client limits (used by tests and reloads)."""
+    with SEARCH_LOCK:
+        SEARCH_CACHE.clear()
+        SEARCH_CLIENTS.clear()
+
+
+def _search_rate_check(client_key: str, now: float | None = None) -> tuple[bool, float]:
+    """Consume one request from the client's sliding window.
+
+    Returns (allowed, retry_after_seconds).
+    """
+    if SEARCH_RATE_MAX_REQUESTS <= 0:
+        return True, 0.0
+    current = time.monotonic() if now is None else now
+    with SEARCH_LOCK:
+        bucket = SEARCH_CLIENTS.get(client_key)
+        if bucket is None:
+            bucket = {"spawned_at": None, "requests": deque()}
+            SEARCH_CLIENTS[client_key] = bucket
+        requests = bucket["requests"]
+        cutoff = current - SEARCH_RATE_WINDOW_SECONDS
+        while requests and requests[0] <= cutoff:
+            requests.popleft()
+        if len(requests) >= SEARCH_RATE_MAX_REQUESTS:
+            retry_after = max(1.0, requests[0] + SEARCH_RATE_WINDOW_SECONDS - current)
+            return False, retry_after
+        requests.append(current)
+        if len(SEARCH_CLIENTS) > 512:
+            for key in list(SEARCH_CLIENTS):
+                other = SEARCH_CLIENTS[key]
+                other_requests = other["requests"]
+                while other_requests and other_requests[0] <= cutoff:
+                    other_requests.popleft()
+                spawned_at = other.get("spawned_at")
+                if not other_requests and (spawned_at is None or current - spawned_at > SEARCH_RATE_WINDOW_SECONDS):
+                    SEARCH_CLIENTS.pop(key, None)
+        return True, 0.0
+
+
+def _search_reserve_spawn(client_key: str, now: float | None = None) -> float:
+    """Apply the per-client cooldown atomically before spawning yt-dlp.
+
+    Returns 0 when the search may proceed, otherwise the remaining wait time.
+    """
+    current = time.monotonic() if now is None else now
+    with SEARCH_LOCK:
+        bucket = SEARCH_CLIENTS.setdefault(client_key, {"spawned_at": None, "requests": deque()})
+        last = bucket.get("spawned_at")
+        if SEARCH_COOLDOWN_SECONDS > 0 and last is not None:
+            remaining = last + SEARCH_COOLDOWN_SECONDS - current
+            if remaining > 0:
+                return remaining
+        bucket["spawned_at"] = current
+        return 0.0
+
+
+def _search_cache_get(query: str) -> list[dict] | None:
+    now = time.monotonic()
+    with SEARCH_LOCK:
+        entry = SEARCH_CACHE.get(query)
+        if entry is None:
+            return None
+        expires_at, videos = entry
+        if expires_at <= now:
+            SEARCH_CACHE.pop(query, None)
+            return None
+        SEARCH_CACHE.move_to_end(query)
+        return [dict(video) for video in videos]
+
+
+def _search_cache_set(query: str, videos: list[dict]) -> None:
+    if SEARCH_CACHE_MAX_ENTRIES <= 0 or SEARCH_CACHE_TTL_SECONDS <= 0:
+        return
+    with SEARCH_LOCK:
+        SEARCH_CACHE[query] = (
+            time.monotonic() + SEARCH_CACHE_TTL_SECONDS,
+            [dict(video) for video in videos],
+        )
+        SEARCH_CACHE.move_to_end(query)
+        while len(SEARCH_CACHE) > SEARCH_CACHE_MAX_ENTRIES:
+            SEARCH_CACHE.popitem(last=False)
 
 
 def _remove_work_directory(job: dict) -> None:
@@ -953,19 +1062,30 @@ class PuffinHandler(BaseHTTPRequestHandler):
             self.send_header("Vary", "Origin")
             self.send_header("Access-Control-Expose-Headers", "Content-Length, X-Download-Name")
 
-    def _json(self, status: int, payload: dict) -> None:
+    def _security_headers(self) -> None:
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
+
+    def _json(self, status: int, payload: dict, headers: dict | None = None) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self._cors_headers()
+        self._security_headers()
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(body)
 
     def _no_content(self, status: int = 204) -> None:
         self.send_response(status)
         self._cors_headers()
+        self._security_headers()
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
 
@@ -990,11 +1110,85 @@ class PuffinHandler(BaseHTTPRequestHandler):
             raise ValueError("Request body must be a JSON object.")
         return value
 
+    def _search_client_key(self) -> str:
+        # The Pi service binds to loopback behind the reverse proxy, so the
+        # forwarded client address separates users on the same LAN/proxy.
+        forwarded = self.headers.get("X-Forwarded-For", "")
+        if forwarded:
+            first = forwarded.split(",", 1)[0].strip()
+            if first:
+                return first[:64]
+        if self.client_address:
+            return str(self.client_address[0])[:64]
+        return "unknown"
+
+    def _handle_search(self, query: str) -> None:
+        client_key = self._search_client_key()
+        allowed, retry_after = _search_rate_check(client_key)
+        if not allowed:
+            self._json(
+                429,
+                {"error": "Too many searches. Wait a moment before searching again."},
+                headers={"Retry-After": str(int(math.ceil(retry_after)))},
+            )
+            return
+
+        cached = _search_cache_get(query)
+        if cached is not None:
+            self._json(200, {"videos": cached, "cached": True})
+            return
+
+        wait = _search_reserve_spawn(client_key)
+        if wait > 0:
+            self._json(
+                429,
+                {"error": "Search is cooling down. Try again in a moment."},
+                headers={"Retry-After": str(max(1, int(math.ceil(wait))))},
+            )
+            return
+
+        acquired = SEARCH_SEMAPHORE.acquire(timeout=max(0.0, SEARCH_QUEUE_TIMEOUT_SECONDS))
+        if not acquired:
+            self._json(
+                503,
+                {"error": "The Pi is busy with another search. Try again in a moment."},
+                headers={"Retry-After": "2"},
+            )
+            return
+        try:
+            # Another in-flight search for the same query may have finished
+            # while this request waited for the semaphore.
+            cached = _search_cache_get(query)
+            if cached is not None:
+                self._json(200, {"videos": cached, "cached": True})
+                return
+            try:
+                videos = _search_youtube(query)
+            except subprocess.TimeoutExpired:
+                self._json(504, {"error": "YouTube search timed out. Try again in a moment."})
+                return
+            except subprocess.CalledProcessError as error:
+                detail = (error.stderr or "").lower() if isinstance(error.stderr, str) else ""
+                if _is_rate_limit_line(detail):
+                    self._json(429, {"error": "YouTube rate-limited the Pi. Wait a few minutes before searching again."})
+                else:
+                    self._json(502, {"error": "YouTube search failed. Check the Pi connection and try again."})
+                return
+            except Exception as error:
+                LOGGER.warning("YouTube search failed: %s", type(error).__name__)
+                self._json(502, {"error": "YouTube search failed. Check the Pi connection and try again."})
+                return
+            _search_cache_set(query, videos)
+            self._json(200, {"videos": videos, "cached": False})
+        finally:
+            SEARCH_SEMAPHORE.release()
+
     def do_OPTIONS(self) -> None:
         if self._reject_origin():
             return
         self.send_response(204)
         self._cors_headers()
+        self._security_headers()
         self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.send_header("Access-Control-Max-Age", "86400")
@@ -1023,23 +1217,7 @@ class PuffinHandler(BaseHTTPRequestHandler):
             if not query or len(query) > 200:
                 self._json(400, {"error": "Enter a YouTube search between 1 and 200 characters."})
                 return
-            try:
-                videos = _search_youtube(query)
-            except subprocess.TimeoutExpired:
-                self._json(504, {"error": "YouTube search timed out. Try again in a moment."})
-                return
-            except subprocess.CalledProcessError as error:
-                detail = (error.stderr or "").lower() if isinstance(error.stderr, str) else ""
-                if _is_rate_limit_line(detail):
-                    self._json(429, {"error": "YouTube rate-limited the Pi. Wait a few minutes before searching again."})
-                else:
-                    self._json(502, {"error": "YouTube search failed. Check the Pi connection and try again."})
-                return
-            except Exception as error:
-                LOGGER.warning("YouTube search failed: %s", type(error).__name__)
-                self._json(502, {"error": "YouTube search failed. Check the Pi connection and try again."})
-                return
-            self._json(200, {"videos": videos})
+            self._handle_search(query)
             return
 
         if len(path_parts) == 3 and path_parts[:2] == ["api", "downloads"]:
@@ -1078,6 +1256,7 @@ class PuffinHandler(BaseHTTPRequestHandler):
             media_file = file_path.open("rb")
             self.send_response(200)
             self._cors_headers()
+            self._security_headers()
             self.send_header("Content-Type", mime_type)
             self.send_header("Content-Length", str(size))
             self.send_header("Content-Disposition", f"attachment; filename*=UTF-8''{quote(filename)}")
@@ -1119,6 +1298,7 @@ class PuffinHandler(BaseHTTPRequestHandler):
             with subtitle_file.open("rb") as subtitle_stream:
                 self.send_response(200)
                 self._cors_headers()
+                self._security_headers()
                 self.send_header("Content-Type", "text/vtt; charset=utf-8")
                 self.send_header("Content-Length", str(size))
                 self.send_header("Cache-Control", "no-store")

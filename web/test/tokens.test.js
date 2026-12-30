@@ -89,7 +89,7 @@ describe('Puffin design tokens', () => {
     expect(light['--surface-elevated']).toBe('#ffffff');
     expect(light['--surface-sunken']).toBe('#f7f7f6');
     expect(light['--text']).toBe('#141414');
-    expect(light['--muted']).toBe('#71717a');
+    expect(light['--muted']).toBe('#5f5f68');
     expect(light['--text-subtle']).toBe('#7c7c85');
     expect(light['--border']).toBe('#eaeaea');
     expect(light['--border-strong']).toBe('#d4d4d8');
@@ -231,7 +231,7 @@ describe('Puffin design tokens', () => {
     const neutrals = {
       light: {
         page: '#fafafa', surface: '#ffffff', sunken: '#f7f7f6',
-        text: '#141414', muted: '#71717a',
+        text: '#141414', muted: '#5f5f68',
         disabledBg: '#f1f1f2', disabledText: '#6b6b73',
       },
       dark: {
@@ -253,6 +253,10 @@ describe('Puffin design tokens', () => {
       ]) {
         expect(contrast(fg, bg), `${mode} ${label}`).toBeGreaterThanOrEqual(4.5);
       }
+
+      // Small muted text also sits over tinted translucent sidebar/topbar glass
+      // (measured around #dfdfdf in light mode), so hold 4.5:1 against that too.
+      expect(contrast(n.muted, mode === 'light' ? '#dcdcdc' : '#23262b'), `${mode} muted/tinted glass`).toBeGreaterThanOrEqual(4.5);
 
       // WCAG exempts inactive controls, but Puffin keeps disabled labels legible.
       expect(contrast(n.disabledText, n.disabledBg), `${mode} disabled`).toBeGreaterThanOrEqual(4);
@@ -294,6 +298,29 @@ describe('Puffin design tokens', () => {
     expect(rawCss).toMatch(/\.skeleton,[\s\S]*?animation:\s*none !important/);
     expect(rawCss).toContain('scroll-behavior: auto');
     expect(rawCss).not.toMatch(/outline:\s*none(?!\s*;?\s*$)/);
+  });
+
+  it('disables animations explicitly for the custom reduced-motion preference', () => {
+    expect(rawCss).not.toContain('animation-duration: 0.001ms');
+    expect(rawCss).toMatch(/html\[data-reduce-motion="true"\] \*,\s*html\[data-reduce-motion="true"\] \*::before,\s*html\[data-reduce-motion="true"\] \*::after \{\s*animation: none !important;/);
+    expect(rawCss).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*?animation: none !important;/);
+    expect(rawCss).not.toContain('.view-orbit');
+  });
+
+  it('keeps the desktop-only sidebar collapse control hidden on mobile', () => {
+    expect(rawCss).toMatch(/\.sidebar-head \.sidebar-collapse \{\s*display: none;/);
+    expect(rawCss).toMatch(/@media \(min-width: 1024px\)[\s\S]*?\.sidebar-head \.sidebar-collapse \{\s*display: inline-flex;/);
+    expect(rawCss).not.toMatch(/\n\.sidebar-collapse \{\s*display: inline-flex;/);
+  });
+
+  it('keeps the sidebar resilient for long playlist names and large lists', () => {
+    expect(rawCss).toMatch(/\.pinned-name \{[^}]*text-overflow: ellipsis/);
+    expect(rawCss).toMatch(/\.pinned-list \{[^}]*overflow-y: auto/);
+    expect(rawCss).toMatch(/\.sidebar-nav \{[^}]*overflow-y: auto/);
+    expect(rawCss).toMatch(/\.sidebar-nav \{[^}]*overscroll-behavior: contain/);
+    expect(rawCss).toMatch(/@media \(min-width: 1024px\) and \(max-width: 1279px\)/);
+    expect(rawCss).toContain('.pinned-empty-action');
+    expect(rawCss).toContain('.empty-state-actions');
   });
 
   it('keeps Phase 1 shell and primitive styles free of hardcoded hex colors', () => {
