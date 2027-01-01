@@ -72,6 +72,9 @@ describe('library data helpers', () => {
     expect(normalizeName('  AC/DC & Co  ')).toBe('ac dc and co');
     expect(initialsOf('Coastal Static')).toBe('CS');
     expect(initialsOf('Marlow')).toBe('MA');
+    expect(initialsOf('"Harbor Lights!"')).toBe('HL');
+    expect(initialsOf('— Low Tide')).toBe('LT');
+    expect(initialsOf('...')).toBe('?');
   });
 
   it('orders recently played from history first, then track timestamps, deduped', () => {
@@ -111,5 +114,13 @@ describe('library data helpers', () => {
     expect(safeImageUrl('javascript:alert(1)')).toBe('');
     expect(safeImageUrl('http://insecure.example/cover.jpg')).toBe('');
     expect(safeImageUrl('//evil.example/cover.jpg')).toBe('');
+    const longDataUrl = `data:image/png;base64,${'A'.repeat(4000)}`;
+    expect(safeImageUrl(longDataUrl)).toBe(longDataUrl);
+    const oversize = `data:image/png;base64,${'A'.repeat(2_000_001)}`;
+    expect(safeImageUrl(oversize)).toBe('');
+    expect(safeImageUrl('data:image/svg+xml;base64,PHN2Zz4=')).toBe('');
+    expect(safeImageUrl('data:image/png;base64,')).toBe('');
+    expect(safeImageUrl(`data:image/jpeg;base64,${'A'.repeat(500)}`)).not.toBe('');
+    expect(safeImageUrl('  https://cdn.example/cover.jpg  ')).toBe('https://cdn.example/cover.jpg');
   });
 });

@@ -159,7 +159,12 @@ describe('Discover view', () => {
     expect(document.getElementById('discover-empty').hidden).toBe(true);
     expect(document.getElementById('discover-status').hidden).toBe(true);
     expect(document.getElementById('discover-panel').getAttribute('aria-busy')).toBe('false');
+    expect(document.getElementById('discover-panel').dataset.composition).toBe('media');
     expect(document.getElementById('discover-refresh').disabled).toBe(false);
+    expect(document.getElementById('discover-refresh').parentElement.classList.contains('discover-header-actions')).toBe(true);
+    expect(document.getElementById('discover-refresh').classList.contains('secondary-button')).toBe(true);
+    expect(document.getElementById('discover-refresh').textContent.trim()).toBe('Refresh');
+    expect(document.querySelector('.discover-header-actions').hidden).toBe(false);
 
     const firstName = grid.querySelector('.artist-card-title');
     expect(firstName.textContent).toBe('Artist 0');
@@ -236,6 +241,8 @@ describe('Discover view', () => {
     expect(document.getElementById('discover-empty').hidden).toBe(false);
     expect(document.getElementById('discover-empty-title').textContent).toBe('Discovery is not connected yet');
     expect(document.getElementById('discover-empty-copy').textContent).toBe('Discovery is waiting for its API key.');
+    expect(document.getElementById('discover-empty-details').hidden).toBe(true);
+    expect(document.getElementById('discover-panel').dataset.composition).toBe('empty');
     expect(document.getElementById('discover-content').hidden).toBe(true);
 
     click(window, document.getElementById('discover-refresh'));
@@ -260,8 +267,17 @@ describe('Discover view', () => {
     const errored = createDiscover({ fetchImpl: errorFetch });
     await flush();
     await flush();
-    expect(errored.document.getElementById('discover-empty-title').textContent).toBe('Could not load recommendations');
-    expect(errored.document.getElementById('discover-empty-copy').textContent).toContain('500');
+    expect(errored.document.getElementById('discover-empty-title').textContent).toBe('Recommendations unavailable');
+    expect(errored.document.getElementById('discover-empty-copy').textContent).not.toContain('500');
+    const details = errored.document.getElementById('discover-empty-details');
+    expect(details.hidden).toBe(false);
+    expect(errored.document.getElementById('discover-empty-detail-text').textContent).toContain('500');
+    expect(errored.document.getElementById('discover-empty').dataset.artState).toBeUndefined();
+    expect(errored.document.getElementById('discover-panel').dataset.composition).toBe('empty');
+    expect(errored.document.getElementById('discover-refresh').parentElement.id).toBe('discover-empty-actions');
+    expect(errored.document.getElementById('discover-refresh').classList.contains('primary-button')).toBe(true);
+    expect(errored.document.getElementById('discover-refresh').textContent.trim()).toBe('Try again');
+    expect(errored.document.querySelector('.discover-header-actions').hidden).toBe(true);
 
     const limitedFetch = vi.fn(async () => jsonResponse({ status: 'error', message: 'Catalog rate limit reached', retryable: true }, { ok: false, status: 503 }));
     const limited = createDiscover({ fetchImpl: limitedFetch });

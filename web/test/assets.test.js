@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 const webRoot = process.cwd();
@@ -142,8 +142,8 @@ describe('web project constraints', () => {
     for (const forbidden of ['react', 'react-dom', 'vue', 'svelte', '@sveltejs/kit', 'typescript']) {
       expect(allDependencies[forbidden], forbidden).toBeUndefined();
     }
-    // The only runtime dependency permitted is the liquid-glass material layer.
-    expect(Object.keys(pkg.dependencies || {})).toEqual(['@daniluk/liquid-glass']);
+    // Runtime dependencies are limited to the liquid-glass material layer and ApexCharts.
+    expect(Object.keys(pkg.dependencies || {})).toEqual(['@daniluk/liquid-glass', 'apexcharts']);
   });
 
   it('keeps the liquid glass material contract intact', () => {
@@ -211,18 +211,14 @@ describe('web project constraints', () => {
   });
 
   it('does not contain legacy frontend imports or asset references', () => {
+    const srcModules = readdirSync(web('src'))
+      .filter((name) => name.endsWith('.js'))
+      .sort()
+      .map((name) => `src/${name}`);
     const textFiles = [
       'index.html',
       'src/styles.css',
-      'src/main.js',
-      'src/shell.js',
-      'src/ambient.js',
-      'src/glass.js',
-      'src/player.js',
-      'src/discover.js',
-      'src/home.js',
-      'src/library-data.js',
-      'src/carousel.js',
+      ...srcModules,
       'public/appearance.js',
       'public/manifest.webmanifest',
       'vite.config.js',

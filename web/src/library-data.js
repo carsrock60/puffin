@@ -144,19 +144,100 @@ export function normalizeName(value) {
 export function initialsOf(value, fallback = '?') {
   const text = asText(value, 120);
   if (!text) return fallback;
-  const words = text.split(/\s+/).filter(Boolean);
+  const words = text
+    .split(/\s+/)
+    .map((word) => word.replace(/^[^\p{L}\p{N}]+/u, ''))
+    .filter(Boolean);
+  if (!words.length) return fallback;
   if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
   return (words[0][0] + words[words.length - 1][0]).toUpperCase();
 }
 
+/* Bounded raster data URLs (video probe canvases, embedded thumbnails) are
+ * validated whole before use; ordinary URL text keeps the 2,000-char limit. */
+export const MAX_IMAGE_DATA_URL_LENGTH = 2_000_000;
+const RASTER_DATA_URL_PATTERN = /^data:image\/(?:png|jpe?g|webp|gif|bmp|avif);base64,[a-z0-9+/]+={0,2}$/i;
+
 export function safeImageUrl(value) {
-  const url = asText(value, 2000);
+  if (value === null || value === undefined) return '';
+  const raw = String(value).trim();
+  if (!raw) return '';
+  if (/^data:image\//i.test(raw)) {
+    if (raw.length > MAX_IMAGE_DATA_URL_LENGTH) return '';
+    return RASTER_DATA_URL_PATTERN.test(raw) ? raw : '';
+  }
+  const url = asText(raw, 2000);
   if (!url) return '';
   if (/^https:\/\//i.test(url)) return url;
-  if (/^data:image\//i.test(url)) return url;
   if (/^blob:/i.test(url)) return url;
   if (url.startsWith('/') && !url.startsWith('//')) return url;
   return '';
+}
+
+export function safeMediaUrl(value) {
+  const url = asText(value, 2000);
+  if (!url) return '';
+  if (/^https:\/\//i.test(url)) return url;
+  if (/^blob:/i.test(url)) return url;
+  if (/^\//.test(url) && !url.startsWith('//')) return url;
+  return '';
+}
+
+const AUDIO_EXTENSIONS = /\.(mp3|m4a|aac|wav|flac|ogg|oga|opus|weba|webm|aiff?)$/i;
+const VIDEO_EXTENSIONS = /\.(mp4|m4v|mov|webm|ogv|mkv|avi)$/i;
+
+/* Detect audio/video from a File-like object's MIME type or filename. */
+export function mediaTypeFromFile(file) {
+  const mime = asText(file && (file.type || file.mime), 120).toLowerCase();
+  if (mime.startsWith('audio/')) return 'audio';
+  if (mime.startsWith('video/')) return 'video';
+  const name = asText(file && (file.name || file.fileName), 260);
+  if (AUDIO_EXTENSIONS.test(name)) return 'audio';
+  if (VIDEO_EXTENSIONS.test(name)) return 'video';
+  return '';
+}
+
+/* Turn a media filename into a clean artist/title pair without guessing.
+ * "Artist - Title.mp3" -> { artist: 'Artist', title: 'Title' }. Anything else
+ * uses the filename as the title and leaves the artist unknown. */
+export function parseMediaFileName(fileName) {
+  const raw = asText(fileName, 260).split(/[\\/]/).pop() || '';
+  const base = raw.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!base) return { artist: 'Unknown artist', title: 'Untitled' };
+  const match = base.match(/^(.{1,120}?)\s+[-\u2013\u2014]\s+(.{1,160})$/);
+  if (match) {
+    return { artist: match[1].trim(), title: match[2].trim() };
+  }
+  return { artist: 'Unknown artist', title: base.slice(0, 200) };
+}
+
+/* Resolve the stored File/Blob for a track record. */
+export function fileBlobForTrack(track, filesMap) {
+  if (!track || !filesMap) return null;
+  const raw = track.raw && typeof track.raw === 'object' ? track.raw : track;
+  const candidates = [track.fileId, raw.fileId, raw.file_id, track.id, raw.id];
+  for (const key of candidates) {
+    if (key === null || key === undefined || key === '') continue;
+    const entry = filesMap.get(String(key));
+    if (!entry) continue;
+    const blob = entry.blob || entry.data || entry.file || entry;
+    if (blob && typeof blob === 'object' && typeof blob.size === 'number' && blob.size > 0) return blob;
+    if (blob && typeof blob === 'object' && typeof blob.type === 'string' && blob.type) return blob;
+  }
+  return null;
+}
+
+export function fileMapFromRecords(files) {
+  const map = new Map();
+  if (!Array.isArray(files)) return map;
+  files.forEach((record) => {
+    if (!record || typeof record !== 'object') return;
+    const id = record.id ?? record.fileId ?? record.trackId;
+    if (id === null || id === undefined) return;
+    map.set(String(id), record);
+    if (record.trackId !== undefined) map.set(String(record.trackId), record);
+  });
+  return map;
 }
 
 function isVideoRecord(record) {
@@ -181,6 +262,12 @@ export function normalizeTrack(record, fallbackId = '') {
     artwork: safeImageUrl(record.artwork ?? record.cover ?? record.coverUrl ?? record.thumbnail ?? record.image ?? record.artworkUrl),
     duration: asNumber(record.duration ?? record.length ?? record.seconds),
     isVideo: isVideoRecord(record),
+    mediaType: isVideoRecord(record) ? 'video' : 'audio',
+    fileId: asText(record.fileId ?? record.file_id, 160),
+    fileName: asText(record.fileName ?? record.filename, 260),
+    mime: asText(record.mime ?? record.mimeType, 120),
+    size: asNumber(record.size ?? record.fileSize ?? record.bytes),
+    src: safeMediaUrl(record.src ?? record.url),
     addedAt: asNumber(record.addedAt ?? record.createdAt ?? record.importedAt ?? record.dateAdded),
     lastPlayedAt: asNumber(record.lastPlayedAt ?? record.playedAt ?? record.lastPlayed ?? record.updatedAt),
     raw: record,

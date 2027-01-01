@@ -45,7 +45,7 @@ export const DISCOVER_STATUS_COPY = Object.freeze({
   },
   error: {
     tone: 'danger',
-    title: 'Could not load recommendations',
+    title: 'Recommendations unavailable',
     fallback: 'The discovery service did not respond. Try again when you are ready.',
   },
   partial: {
@@ -220,7 +220,11 @@ function populateArtwork(frame, name, imageUrl) {
   monogram.setAttribute('aria-hidden', 'true');
   frame.appendChild(monogram);
   const url = safeImageUrl(imageUrl);
-  if (!url) return;
+  if (!url) {
+    frame.dataset.artState = 'none';
+    return;
+  }
+  frame.dataset.artState = 'loading';
   const img = frame.ownerDocument.createElement('img');
   img.className = 'artwork-image';
   img.alt = '';
@@ -230,9 +234,12 @@ function populateArtwork(frame, name, imageUrl) {
   img.setAttribute('height', '640');
   img.addEventListener('load', () => {
     frame.dataset.loaded = 'true';
+    frame.dataset.artState = 'ready';
   });
   img.addEventListener('error', () => {
     img.remove();
+    frame.dataset.loaded = 'false';
+    frame.dataset.artState = 'none';
   });
   img.src = url;
   frame.appendChild(img);
@@ -327,6 +334,10 @@ export function initDiscover(doc = document, win = window, options = {}) {
   if (!panel) return null;
 
   const refreshButton = doc.getElementById('discover-refresh');
+  const headerActions = panel.querySelector('.discover-header-actions');
+  const emptyActions = doc.getElementById('discover-empty-actions');
+  const emptyDetails = doc.getElementById('discover-empty-details');
+  const emptyDetailText = doc.getElementById('discover-empty-detail-text');
   const statusBanner = doc.getElementById('discover-status');
   const statusTitle = doc.getElementById('discover-status-title');
   const statusMessage = doc.getElementById('discover-status-message');
@@ -433,19 +444,50 @@ export function initDiscover(doc = document, win = window, options = {}) {
     return Boolean(payload && (payload.recommendations.length || payload.albums.length));
   }
 
+  function syncRefreshPlacement(empty) {
+    if (!refreshButton) return;
+    const label = refreshButton.querySelector('.discover-refresh-label');
+    if (empty) {
+      refreshButton.className = 'primary-button discover-refresh';
+      if (label) label.textContent = 'Try again';
+      if (emptyActions && refreshButton.parentElement !== emptyActions) {
+        emptyActions.insertBefore(refreshButton, emptyActions.firstChild);
+      }
+      if (headerActions) headerActions.hidden = true;
+    } else {
+      refreshButton.className = 'secondary-button discover-refresh';
+      if (label) label.textContent = 'Refresh';
+      if (headerActions && refreshButton.parentElement !== headerActions) {
+        headerActions.appendChild(refreshButton);
+      }
+      if (headerActions) headerActions.hidden = false;
+    }
+  }
+
   function showSkeleton() {
+    panel.dataset.composition = 'media';
+    syncRefreshPlacement(false);
     skeleton.hidden = false;
     content.hidden = true;
     emptyState.hidden = true;
   }
 
-  function showEmpty(statusKey, message) {
+  function showEmpty(statusKey, message, detail = '') {
     const copy = DISCOVER_STATUS_COPY[statusKey] || DISCOVER_STATUS_COPY.error;
+    panel.dataset.composition = 'empty';
+    syncRefreshPlacement(true);
     skeleton.hidden = true;
     content.hidden = true;
     emptyState.hidden = false;
     if (emptyTitle) emptyTitle.textContent = copy.title;
-    if (emptyCopy) emptyCopy.textContent = message || copy.fallback;
+    const bodyCopy = statusKey === 'error' ? copy.fallback : (message || copy.fallback);
+    if (emptyCopy) emptyCopy.textContent = bodyCopy;
+    const technical = statusKey === 'error' ? (detail || message || '') : detail;
+    if (emptyDetails && emptyDetailText) {
+      emptyDetailText.textContent = technical;
+      emptyDetails.hidden = !technical;
+      emptyDetails.open = false;
+    }
   }
 
   function renderArtist(artist) {
@@ -485,6 +527,8 @@ export function initDiscover(doc = document, win = window, options = {}) {
         : 'Picked from the artists you listen to.';
     }
 
+    panel.dataset.composition = 'media';
+    syncRefreshPlacement(false);
     skeleton.hidden = true;
     emptyState.hidden = true;
     content.hidden = false;

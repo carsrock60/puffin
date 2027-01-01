@@ -14,7 +14,7 @@ import {
 const indexHtml = readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
 const active = [];
 
-function createPlayer({ stored = {}, eqStored = null, reduced = false, tracks } = {}) {
+function createPlayer({ stored = {}, eqStored = null, reduced = false, tracks, setup } = {}) {
   const dom = new JSDOM(indexHtml, {
     url: 'http://localhost/',
     runScripts: 'outside-only',
@@ -27,6 +27,7 @@ function createPlayer({ stored = {}, eqStored = null, reduced = false, tracks } 
   }
   if (eqStored) window.localStorage.setItem(EQUALIZER_STORAGE_KEY, JSON.stringify(eqStored));
   if (reduced) document.documentElement.dataset.reduceMotion = 'true';
+  if (typeof setup === 'function') setup({ window, document });
   const api = initPlayer(document, window, { storageKey: PLAYER_STATE_KEY, tracks });
   const env = { dom, window, document, api };
   active.push(env);
@@ -70,7 +71,8 @@ describe('player dock', () => {
     expect(document.getElementById('player-current-time').textContent).toBe('0:00');
     expect(document.getElementById('player-fullscreen-title').textContent).toBe('Harbor Lights');
     expect(document.getElementById('player-fs-monogram').textContent).toBe('HL');
-    expect(document.getElementById('player-fs-album').textContent).toBe('Harbor Lights');
+    expect(document.getElementById('player-fs-album').textContent).toBe('');
+    expect(document.getElementById('player-fs-album').hidden).toBe(true);
 
     const toggle = document.getElementById('player-toggle');
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
@@ -165,7 +167,8 @@ describe('player dock', () => {
     click(window, queueButtons[2]);
     expect(document.getElementById('player-title').textContent).toBe('Copper Sky');
     expect(document.getElementById('player-artist').textContent).toBe('Marlow');
-    expect(document.getElementById('player-fs-album').textContent).toBe('Copper Sky');
+    expect(document.getElementById('player-fs-album').textContent).toBe('');
+    expect(document.getElementById('player-fs-album').hidden).toBe(true);
     expect(status.textContent).toBe('Playing Copper Sky');
     expect(document.getElementById('player-toggle').getAttribute('aria-pressed')).toBe('true');
     expect(document.querySelectorAll('.player-queue-button')[2].getAttribute('aria-current')).toBe('true');
@@ -289,6 +292,130 @@ describe('player dock', () => {
     expect(reveal.getAttribute('aria-expanded')).toBe('true');
     expect(document.activeElement).toBe(document.getElementById('player-toggle'));
     expect(document.getElementById('player-status').textContent).toBe('Player shown');
+  });
+
+  it('publishes the visible dock footprint as --dock-clearance and clears it when suppressed', async () => {
+    const { document, window } = createPlayer({
+      setup({ window: win, document: doc }) {
+        Object.defineProperty(win, 'innerWidth', { value: 390, configurable: true });
+        Object.defineProperty(win, 'innerHeight', { value: 852, configurable: true });
+        const bar = doc.getElementById('media-player');
+        const reveal = doc.getElementById('player-reveal');
+        let barTop = 600;
+        bar.getBoundingClientRect = () => ({ top: barTop, height: 216 });
+        reveal.getBoundingClientRect = () => ({ top: 770, height: 44 });
+        win.__setBarTop = (value) => { barTop = value; };
+      },
+    });
+    const root = document.documentElement;
+    expect(root.style.getPropertyValue('--dock-clearance')).toBe('272px');
+
+    click(window, document.getElementById('player-close'));
+    expect(root.style.getPropertyValue('--dock-clearance')).toBe('102px');
+    click(window, document.getElementById('player-reveal'));
+    expect(root.style.getPropertyValue('--dock-clearance')).toBe('272px');
+
+    window.__setBarTop(580);
+    window.dispatchEvent(new window.Event('resize'));
+    expect(root.style.getPropertyValue('--dock-clearance')).toBe('292px');
+
+    root.classList.add('drawer-open');
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    expect(root.style.getPropertyValue('--dock-clearance')).toBe('0px');
+    root.classList.remove('drawer-open');
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    expect(root.style.getPropertyValue('--dock-clearance')).toBe('292px');
+
+    document.getElementById('media-player').hidden = true;
+    document.getElementById('player-reveal').hidden = true;
+    window.dispatchEvent(new window.Event('resize'));
+    expect(root.style.getPropertyValue('--dock-clearance')).toBe('0px');
+  });
+
+  it('moves the Hide control beside the track on phones and restores it above 640px', () => {
+    const { document, window } = createPlayer({
+      setup({ window: win }) {
+        Object.defineProperty(win, 'innerWidth', { value: 393, configurable: true });
+      },
+    });
+    const close = document.getElementById('player-close');
+    const trackZone = document.querySelector('.player-zone-track');
+    const iconRow = document.querySelector('.player-icon-row');
+    expect(close.parentElement).toBe(trackZone);
+    expect(trackZone.lastElementChild).toBe(close);
+    expect(document.getElementById('player-more').hidden).toBe(true);
+
+    Object.defineProperty(window, 'innerWidth', { value: 800, configurable: true });
+    window.dispatchEvent(new window.Event('resize'));
+    expect(close.parentElement).toBe(iconRow);
+    expect(iconRow.lastElementChild).toBe(close);
+  });
+
+  it('folds secondary actions into a labeled More disclosure on narrow docks with Escape focus return', () => {
+    const { document, window } = createPlayer({
+      setup({ window: win, document: doc }) {
+        Object.defineProperty(win, 'innerWidth', { value: 320, configurable: true });
+        const actions = doc.querySelector('.player-zone-actions');
+        Object.defineProperty(actions, 'clientWidth', { value: 280, configurable: true });
+      },
+    });
+    const actions = document.querySelector('.player-zone-actions');
+    const more = document.getElementById('player-more');
+    const menu = document.getElementById('player-more-menu');
+    const iconRow = document.querySelector('.player-icon-row');
+
+    expect(actions.dataset.moreMode).toBe('true');
+    expect(more.hidden).toBe(false);
+    expect(menu.hidden).toBe(true);
+    expect(iconRow.children.length).toBe(0);
+    expect(Array.from(menu.children).map((button) => button.dataset.playerAction)).toEqual([
+      'shuffle', 'repeat', 'video', 'speed', 'queue', 'equalizer', 'expand',
+    ]);
+
+    click(window, more);
+    expect(menu.hidden).toBe(false);
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    key(window, document, 'Escape');
+    expect(menu.hidden).toBe(true);
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(more);
+
+    click(window, more);
+    expect(menu.hidden).toBe(false);
+    click(window, document.getElementById('player-toggle'));
+    expect(menu.hidden).toBe(true);
+
+    Object.defineProperty(actions, 'clientWidth', { value: 353, configurable: true });
+    window.dispatchEvent(new window.Event('resize'));
+    expect(actions.dataset.moreMode).toBeUndefined();
+    expect(more.hidden).toBe(true);
+    expect(iconRow.children.length).toBe(7);
+    expect(Array.from(iconRow.children).map((button) => button.dataset.playerAction)).toEqual([
+      'shuffle', 'repeat', 'video', 'speed', 'queue', 'equalizer', 'expand',
+    ]);
+  });
+
+  it('scrolls the fullscreen body pane for active lyrics instead of scrolling the page', () => {
+    const { document, window } = createPlayer({ reduced: true });
+    const scroller = document.querySelector('.player-fullscreen-body');
+    const scrollTo = vi.fn();
+    Object.defineProperty(scroller, 'clientHeight', { value: 400, configurable: true });
+    Object.defineProperty(scroller, 'scrollHeight', { value: 1200, configurable: true });
+    Object.defineProperty(scroller, 'scrollTop', { value: 0, writable: true, configurable: true });
+    scroller.scrollTo = scrollTo;
+    scroller.getBoundingClientRect = () => ({ top: 100, height: 400 });
+    const pageScroller = vi.fn();
+    window.HTMLElement.prototype.scrollIntoView = pageScroller;
+
+    click(window, document.getElementById('player-expand'));
+    const lines = document.querySelectorAll('#player-lyrics-list .player-lyrics-line');
+    lines[2].getBoundingClientRect = () => ({ top: 500, height: 20 });
+    pageScroller.mockClear();
+    setRange(window, document.getElementById('player-fs-seek'), 300, 'input');
+
+    expect(scrollTo).toHaveBeenCalled();
+    expect(scrollTo.mock.calls[scrollTo.mock.calls.length - 1][0]).toEqual({ top: 210, behavior: 'auto' });
+    expect(pageScroller).not.toHaveBeenCalled();
   });
 
   it('opens the full-screen player with a focus trap, pane switching and Escape restoration', () => {
@@ -444,3 +571,115 @@ describe('player dock', () => {
     expect(api.getState().playing).toBe(true);
   });
 });
+
+describe('equalizer custom presets and headroom', () => {
+  it('saves, updates and deletes a custom preset with readable disabled states', () => {
+    const { document, window } = createPlayer();
+    const preset = document.getElementById('equalizer-preset');
+    const name = document.getElementById('equalizer-preset-name');
+    const save = document.getElementById('equalizer-preset-save');
+    const del = document.getElementById('equalizer-preset-delete');
+    const status = document.getElementById('equalizer-preset-status');
+    const sliders = document.querySelectorAll('#equalizer-bands input[type="range"]');
+
+    expect(del.disabled).toBe(true);
+    click(window, save);
+    expect(status.textContent).toMatch(/enter a preset name/i);
+    expect(status.dataset.tone).toBe('error');
+    expect(JSON.parse(window.localStorage.getItem(EQUALIZER_STORAGE_KEY) || '{}').customPresets || []).toEqual([]);
+
+    setRange(window, sliders[0], 6, 'input');
+    setRange(window, document.getElementById('equalizer-preamp'), -2, 'input');
+    name.value = 'Late night';
+    click(window, save);
+
+    expect(status.textContent).toBe('Saved preset Late night.');
+    expect(status.dataset.tone).toBe('ok');
+    expect(del.disabled).toBe(false);
+    const savedValue = preset.value;
+    expect(savedValue).toMatch(/^custom:/);
+    const options = () => Array.from(preset.options);
+    expect(options().some((option) => option.value === savedValue && option.textContent === 'Late night')).toBe(true);
+    expect(options()[options().length - 1].value).toBe('custom');
+
+    let stored = JSON.parse(window.localStorage.getItem(EQUALIZER_STORAGE_KEY));
+    expect(stored.preset).toBe(savedValue);
+    expect(stored.customPresets).toHaveLength(1);
+    expect(stored.customPresets[0]).toMatchObject({ name: 'Late night', preamp: -2 });
+    expect(stored.customPresets[0].bands[0]).toBe(6);
+
+    // Editing after saving updates the same saved preset instead of duplicating it.
+    setRange(window, sliders[0], 5, 'input');
+    expect(preset.value).toBe('custom');
+    expect(del.disabled).toBe(true);
+    name.value = 'Late night';
+    click(window, save);
+    stored = JSON.parse(window.localStorage.getItem(EQUALIZER_STORAGE_KEY));
+    expect(stored.customPresets).toHaveLength(1);
+    expect(stored.customPresets[0].bands[0]).toBe(5);
+    expect(preset.value).toBe(stored.preset);
+
+    // Returning to a built-in preset clears the name field and disables delete.
+    setRange(window, preset, 'flat', 'change');
+    expect(name.value).toBe('');
+    expect(del.disabled).toBe(true);
+
+    // Selecting the saved preset enables delete; deleting falls back to plain Custom.
+    setRange(window, preset, savedValue, 'change');
+    expect(del.disabled).toBe(false);
+    expect(name.value).toBe('Late night');
+    click(window, del);
+    expect(preset.value).toBe('custom');
+    expect(del.disabled).toBe(true);
+    expect(status.textContent).toBe('Deleted preset Late night.');
+    stored = JSON.parse(window.localStorage.getItem(EQUALIZER_STORAGE_KEY));
+    expect(stored.customPresets).toEqual([]);
+    expect(options().some((option) => option.textContent === 'Late night')).toBe(false);
+  });
+
+  it('restores saved custom presets and their values on init', () => {
+    const bands = Array.from(EQUALIZER_PRESETS.vocal.bands);
+    bands[1] = 3;
+    const { document, api } = createPlayer({
+      eqStored: {
+        enabled: true,
+        preset: 'custom:late',
+        preamp: -2,
+        bands,
+        customPresets: [{ id: 'late', name: 'Late night', preamp: -2, bands }],
+      },
+    });
+    const preset = document.getElementById('equalizer-preset');
+    expect(preset.value).toBe('custom:late');
+    expect(preset.options[preset.selectedIndex].textContent).toBe('Late night');
+    expect(document.getElementById('equalizer-preset-name').value).toBe('Late night');
+    expect(document.getElementById('equalizer-preset-delete').disabled).toBe(false);
+    const sliders = Array.from(document.querySelectorAll('#equalizer-bands input[type="range"]'));
+    expect(sliders.map((slider) => Number(slider.value))).toEqual(bands);
+    expect(api.getState().equalizer.customPresets).toHaveLength(1);
+  });
+
+  it('falls back safely when a stored custom preset id is missing', () => {
+    const { document } = createPlayer({
+      eqStored: { enabled: false, preset: 'custom:missing', preamp: 0, bands: new Array(10).fill(0), customPresets: [] },
+    });
+    expect(document.getElementById('equalizer-preset').value).toBe('custom');
+    expect(document.getElementById('equalizer-preset-delete').disabled).toBe(true);
+  });
+
+  it('warns when preamp plus band boost would clip and turns calm with headroom', () => {
+    const { document, window } = createPlayer();
+    const guide = document.getElementById('equalizer-preamp-guide');
+    const sliders = document.querySelectorAll('#equalizer-bands input[type="range"]');
+    const preamp = document.getElementById('equalizer-preamp');
+    expect(guide.dataset.tone).toBe('ok');
+    setRange(window, sliders[0], 6, 'input');
+    setRange(window, preamp, 2, 'input');
+    expect(guide.dataset.tone).toBe('warn');
+    expect(guide.textContent).toMatch(/\+8 dB may clip/);
+    setRange(window, preamp, -6, 'input');
+    expect(guide.dataset.tone).toBe('ok');
+    expect(guide.textContent).toMatch(/headroom safe/);
+  });
+});
+

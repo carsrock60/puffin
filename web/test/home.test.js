@@ -62,6 +62,12 @@ describe('Home view', () => {
     expect(document.getElementById('home-content').hidden).toBe(true);
     expect(document.getElementById('home-recent-section').hidden).toBe(true);
     expect(document.getElementById('home-quick-section').hidden).toBe(true);
+    expect(document.getElementById('home-panel').dataset.composition).toBe('empty');
+    expect(document.getElementById('home-empty').textContent).toContain('No recent plays');
+    const actions = document.querySelectorAll('#home-empty .empty-state-actions > *');
+    expect(actions).toHaveLength(1);
+    expect(actions[0].classList.contains('primary-button')).toBe(true);
+    expect(actions[0].getAttribute('href')).toBe('#library');
   });
 
   it('renders Recently Played and Quick Play carousels from the library snapshot', async () => {
@@ -70,6 +76,7 @@ describe('Home view', () => {
 
     expect(document.getElementById('home-empty').hidden).toBe(true);
     expect(document.getElementById('home-content').hidden).toBe(false);
+    expect(document.getElementById('home-panel').dataset.composition).toBe('media');
     expect(document.getElementById('home-recent-section').hidden).toBe(false);
     expect(document.getElementById('home-quick-section').hidden).toBe(false);
 
@@ -81,6 +88,8 @@ describe('Home view', () => {
     expect(artButton.getAttribute('aria-label')).toBe('Play Harbor Lights by Coastal Static');
     expect(artButton.dataset.trackIndex).toBe('0');
     expect(artButton.dataset.carouselTrigger).toBe('');
+    expect(artButton.dataset.artState).toBe('loading');
+    expect(recentList.querySelectorAll('.home-card-art-button')[1].dataset.artState).toBe('none');
     const img = artButton.querySelector('img.artwork-image');
     expect(img.getAttribute('loading')).toBe('lazy');
     expect(img.getAttribute('decoding')).toBe('async');
@@ -95,6 +104,8 @@ describe('Home view', () => {
     expect(quickList.querySelectorAll('.home-card-title')[1].textContent).toBe('Empty');
     expect(quickList.querySelectorAll('.home-card-art-button')[0].getAttribute('aria-label')).toBe('Play playlist Evening');
     expect(quickList.querySelectorAll('.home-card-art-button')[1].getAttribute('aria-label')).toBe('Open playlist Empty in Library');
+    expect(quickList.querySelectorAll('.home-card-playlist')[0]).toBeTruthy();
+    expect(quickList.querySelectorAll('.home-card-meta')[0].textContent).toBe('2 tracks');
   });
 
   it('plays recent tracks and playlists through the player event contract', async () => {

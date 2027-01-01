@@ -11,7 +11,9 @@ import {
   normalizeTrack,
   initialsOf,
   safeImageUrl,
+  fileMapFromRecords,
 } from './library-data.js';
+import { createUrlCache, resolveTrackUrl } from './media-ui.js';
 
 export const HOME_RECENT_LIMIT = 12;
 export const HOME_QUICK_LIMIT = 12;
@@ -44,7 +46,11 @@ function populateArtwork(frame, name, imageUrl) {
   monogram.setAttribute('aria-hidden', 'true');
   frame.appendChild(monogram);
   const url = safeImageUrl(imageUrl);
-  if (!url) return;
+  if (!url) {
+    frame.dataset.artState = 'none';
+    return;
+  }
+  frame.dataset.artState = 'loading';
   const img = frame.ownerDocument.createElement('img');
   img.className = 'artwork-image';
   img.alt = '';
@@ -54,9 +60,12 @@ function populateArtwork(frame, name, imageUrl) {
   img.setAttribute('height', '640');
   img.addEventListener('load', () => {
     frame.dataset.loaded = 'true';
+    frame.dataset.artState = 'ready';
   });
   img.addEventListener('error', () => {
     img.remove();
+    frame.dataset.loaded = 'false';
+    frame.dataset.artState = 'none';
   });
   img.src = url;
   frame.appendChild(img);
@@ -122,9 +131,10 @@ function playlistMeta(playlist) {
   return `${count} ${count === 1 ? 'track' : 'tracks'}`;
 }
 
-function toPlayerTrack(track, fallback) {
+function toPlayerTrack(track, fallback, filesMap, urlCache) {
   const source = track || fallback || {};
-  return {
+  const src = resolveTrackUrl(source, filesMap, urlCache);
+  const trackOut = {
     id: String(source.id || ''),
     title: String(source.title || 'Untitled'),
     artist: String(source.artist || 'Unknown artist'),
@@ -132,6 +142,11 @@ function toPlayerTrack(track, fallback) {
     duration: Math.max(1, Number(source.duration) || 1),
     artwork: safeImageUrl(source.artwork),
   };
+  if (src) {
+    trackOut.src = src;
+    trackOut.mediaType = source.isVideo ? 'video' : 'audio';
+  }
+  return trackOut;
 }
 
 export function initHome(doc = document, win = window, options = {}) {
@@ -155,9 +170,11 @@ export function initHome(doc = document, win = window, options = {}) {
     ? options.readSnapshot
     : () => readLibrarySnapshot(win);
 
+  const urlCache = createUrlCache(win);
   const state = {
     snapshot: null,
     trackById: new Map(),
+    filesMap: new Map(),
     recent: [],
     playlists: [],
     requestId: 0,
@@ -241,6 +258,7 @@ export function initHome(doc = document, win = window, options = {}) {
     if (panel && typeof panel.setAttribute === 'function') panel.setAttribute('aria-busy', 'false');
     state.snapshot = snapshot || {};
     state.trackById = buildTrackIndex(state.snapshot);
+    state.filesMap = fileMapFromRecords(state.snapshot.files);
     state.recent = buildRecentlyPlayed(state.snapshot, HOME_RECENT_LIMIT);
     state.playlists = buildQuickPlayPlaylists(state.snapshot, HOME_QUICK_LIMIT);
 
@@ -248,6 +266,7 @@ export function initHome(doc = document, win = window, options = {}) {
     const hasPlaylists = state.playlists.length > 0;
 
     if (!hasRecent && !hasPlaylists) {
+      panel.dataset.composition = 'empty';
       content.hidden = true;
       if (recentSection) recentSection.hidden = true;
       if (quickSection) quickSection.hidden = true;
@@ -255,6 +274,7 @@ export function initHome(doc = document, win = window, options = {}) {
       return;
     }
 
+    panel.dataset.composition = 'media';
     emptyState.hidden = true;
     content.hidden = false;
     if (recentSection) recentSection.hidden = !hasRecent;
@@ -284,7 +304,12 @@ export function initHome(doc = document, win = window, options = {}) {
   function playRecent(index) {
     const item = state.recent[index];
     if (!item) return;
-    const tracks = state.recent.map((entry) => toPlayerTrack(state.trackById.get(String(entry.id)), entry));
+    const tracks = state.recent.map((entry) => toPlayerTrack(
+      state.trackById.get(String(entry.id)),
+      entry,
+      state.filesMap,
+      urlCache
+    ));
     dispatch(win, doc, HOME_PLAY_EVENT, {
       tracks,
       startIndex: index,
@@ -310,7 +335,12 @@ export function initHome(doc = document, win = window, options = {}) {
   function playPlaylist(index) {
     const playlist = state.playlists[index];
     if (!playlist) return;
-    const tracks = resolvePlaylistTracks(playlist).map((track) => toPlayerTrack(track));
+    const tracks = resolvePlaylistTracks(playlist).map((track) => toPlayerTrack(
+      track,
+      track,
+      state.filesMap,
+      urlCache
+    ));
     if (tracks.length) {
       dispatch(win, doc, HOME_PLAY_EVENT, {
         tracks,
@@ -370,6 +400,7 @@ export function initHome(doc = document, win = window, options = {}) {
       }
       recentCarousel.destroy();
       quickCarousel.destroy();
+      urlCache.revokeAll();
     },
   };
 }

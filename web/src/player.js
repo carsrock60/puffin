@@ -1,7 +1,6 @@
-/* Puffin Phase 2 — player dock & full-screen music player.
- * Vanilla JS, DOM APIs only (no innerHTML). Playback uses a simulated preview
- * timeline over a seeded queue until the Phase 4 media library/audio engine
- * calls setQueue() with real tracks. */
+/* Puffin Phase 2 — player dock & full-screen music player, extended in
+ * Phase 4 to play real audio files from the local library through an <audio>
+ * element while keeping the simulated preview timeline for seeded tracks. */
 export const PLAYER_STATE_KEY = 'puffin.player.v1';
 export const PLAYER_STORAGE_KEY = PLAYER_STATE_KEY;
 export const EQUALIZER_STORAGE_KEY = 'puffin.equalizer';
@@ -43,6 +42,7 @@ export const PREVIEW_TRACKS = Object.freeze([
     title: 'Harbor Lights',
     artist: 'Coastal Static',
     album: 'Harbor Lights',
+    artwork: '/artwork/harbor-lights.svg',
     monogram: 'HL',
     duration: 222,
     lyrics: Object.freeze([
@@ -60,6 +60,7 @@ export const PREVIEW_TRACKS = Object.freeze([
     title: 'Low Tide',
     artist: 'Glass Ferry',
     album: 'Low Tide',
+    artwork: '/artwork/low-tide.svg',
     monogram: 'LT',
     duration: 248,
     lyrics: Object.freeze([
@@ -77,6 +78,7 @@ export const PREVIEW_TRACKS = Object.freeze([
     title: 'Copper Sky',
     artist: 'Marlow',
     album: 'Copper Sky',
+    artwork: '/artwork/copper-sky.svg',
     monogram: 'CS',
     duration: 198,
     lyrics: Object.freeze([
@@ -90,6 +92,8 @@ export const PREVIEW_TRACKS = Object.freeze([
     ]),
   }),
 ]);
+
+import { safeImageUrl } from './library-data.js';
 
 const FOCUSABLE_SELECTOR = [
   'button:not([disabled])',
@@ -126,6 +130,7 @@ function formatSpeed(speed) {
 function initialsOf(text) {
   return String(text || '')
     .split(/\s+/)
+    .map((word) => word.replace(/^[^\p{L}\p{N}]+/u, ''))
     .filter(Boolean)
     .slice(0, 2)
     .map((word) => word[0].toUpperCase())
@@ -134,6 +139,20 @@ function initialsOf(text) {
 
 function bandLabel(frequency) {
   return frequency >= 1000 ? `${frequency / 1000}k` : String(frequency);
+}
+
+function safeTrackSource(value) {
+  const source = String(value || '').trim();
+  if (!source) return '';
+  if (/^https:\/\//i.test(source)) return source;
+  if (/^blob:/i.test(source)) return source;
+  if (/^\//.test(source) && !source.startsWith('//')) return source;
+  if (/^data:audio\//i.test(source)) return source;
+  return '';
+}
+
+function safeArtworkUrl(value) {
+  return safeImageUrl(value);
 }
 
 function safeRead(win, key) {
@@ -174,6 +193,10 @@ function normalizeTracks(input) {
       monogram: String((track && track.monogram) || initialsOf(track && track.title)),
       duration,
       lyrics,
+      src: safeTrackSource(track && track.src),
+      artwork: safeArtworkUrl(track && track.artwork),
+      mediaType: track && track.mediaType === 'video' ? 'video' : 'audio',
+      fileId: String((track && track.fileId) || ''),
     };
   });
 }
@@ -193,9 +216,17 @@ export function initPlayer(doc, win, options = {}) {
     mediaPlayer,
     fullscreen,
     reveal: el('player-reveal'),
+    close: el('player-close'),
+    more: el('player-more'),
+    moreMenu: el('player-more-menu'),
+    trackZone: doc.querySelector('.player-zone-track'),
+    iconRow: doc.querySelector('.player-icon-row'),
+    actionsZone: doc.querySelector('.player-zone-actions'),
     title: el('player-title'),
     artist: el('player-artist'),
     artworkMonogram: el('player-artwork-monogram'),
+    artworkFrame: doc.querySelector('.player-artwork'),
+    previewBadge: doc.querySelector('.player-preview-badge'),
     visualizer: el('player-visualizer'),
     currentTime: el('player-current-time'),
     duration: el('player-duration'),
@@ -203,6 +234,8 @@ export function initPlayer(doc, win, options = {}) {
     fsTitle: el('player-fullscreen-title'),
     fsArtist: el('player-fullscreen-artist'),
     fsMonogram: el('player-fs-monogram'),
+    fsArtworkFrame: doc.querySelector('.player-fs-artwork'),
+    fsPreview: doc.querySelector('.player-fs-preview'),
     fsAlbum: el('player-fs-album'),
     fsCurrentTime: el('player-fs-current-time'),
     fsDuration: el('player-fs-duration'),
@@ -216,6 +249,12 @@ export function initPlayer(doc, win, options = {}) {
     eqBands: el('equalizer-bands'),
     eqPreamp: el('equalizer-preamp'),
     eqPreampValue: el('equalizer-preamp-value'),
+    eqPreampGuide: el('equalizer-preamp-guide'),
+    eqPresetName: el('equalizer-preset-name'),
+    eqPresetSave: el('equalizer-preset-save'),
+    eqPresetDelete: el('equalizer-preset-delete'),
+    eqPresetStatus: el('equalizer-preset-status'),
+    eqScrollHint: el('equalizer-scroll-hint'),
   };
 
   const state = {
@@ -235,14 +274,235 @@ export function initPlayer(doc, win, options = {}) {
     timer: null,
     lastTick: 0,
     destroyed: false,
+    moreMode: false,
+    audio: null,
+    audioTrackId: '',
+    artworkImage: null,
+    fsArtworkImage: null,
     eq: {
       enabled: false,
       preset: 'flat',
       preamp: 0,
       bands: new Array(EQUALIZER_FREQUENCIES.length).fill(0),
+      customPresets: [],
     },
     cleanups: [],
   };
+
+  // ---- dock geometry, clearance & mobile action overflow --------------------
+  const secondaryButtons = refs.iconRow
+    ? Array.from(refs.iconRow.querySelectorAll('button')).filter((button) => button !== refs.close)
+    : [];
+  let closeReturnNext = refs.close ? refs.close.nextElementSibling : null;
+  let lastClearance = null;
+
+  function viewportWidth() {
+    const width = Number(win.innerWidth);
+    return Number.isFinite(width) && width > 0 ? width : root.clientWidth || 0;
+  }
+
+  function isNarrowViewport() {
+    const width = viewportWidth();
+    return width > 0 && width <= 1023;
+  }
+
+  function isMobileViewport() {
+    const width = viewportWidth();
+    return width > 0 && width <= 639;
+  }
+
+  function visibleDockControl() {
+    if (refs.mediaPlayer && !refs.mediaPlayer.hidden) return refs.mediaPlayer;
+    if (refs.reveal && !refs.reveal.hidden) return refs.reveal;
+    return null;
+  }
+
+  function setDockClearance(value) {
+    if (value === null) {
+      if (lastClearance !== null) {
+        root.style.removeProperty('--dock-clearance');
+        lastClearance = null;
+      }
+      return;
+    }
+    const next = `${value}px`;
+    if (lastClearance === next) return;
+    root.style.setProperty('--dock-clearance', next);
+    lastClearance = next;
+  }
+
+  function updateDockClearance() {
+    if (isNarrowViewport() && root.classList.contains('drawer-open')) {
+      setDockClearance(0);
+      return;
+    }
+    const control = visibleDockControl();
+    if (!control) {
+      setDockClearance(0);
+      return;
+    }
+    const viewportHeight = Number(win.innerHeight) || root.clientHeight || 0;
+    const rect = typeof control.getBoundingClientRect === 'function'
+      ? control.getBoundingClientRect()
+      : null;
+    if (rect && rect.height > 0 && viewportHeight > 0) {
+      setDockClearance(Math.max(0, Math.round(viewportHeight - rect.top + 20)));
+      return;
+    }
+    // Before the first layout measurement, fall back to the declared dock space.
+    setDockClearance(null);
+  }
+
+  function placeCloseForLayout() {
+    if (!refs.close || !refs.trackZone || !refs.iconRow) return;
+    if (isMobileViewport()) {
+      if (refs.close.parentElement !== refs.trackZone) {
+        if (refs.close.parentElement === refs.iconRow) {
+          closeReturnNext = refs.close.nextElementSibling;
+        }
+        refs.trackZone.appendChild(refs.close);
+      }
+      return;
+    }
+    if (refs.close.parentElement === refs.trackZone) {
+      if (closeReturnNext && closeReturnNext.parentElement === refs.iconRow) {
+        refs.iconRow.insertBefore(refs.close, closeReturnNext);
+      } else {
+        refs.iconRow.appendChild(refs.close);
+      }
+      closeReturnNext = null;
+    }
+  }
+
+  function isMoreMenuOpen() {
+    return Boolean(refs.moreMenu && !refs.moreMenu.hidden);
+  }
+
+  function closeMoreMenu({ restoreFocus = false } = {}) {
+    if (!isMoreMenuOpen()) return false;
+    refs.moreMenu.hidden = true;
+    if (refs.more) {
+      refs.more.setAttribute('aria-expanded', 'false');
+      if (restoreFocus && typeof refs.more.focus === 'function') refs.more.focus();
+    }
+    return true;
+  }
+
+  function openMoreMenu() {
+    if (!refs.moreMenu || !refs.more) return;
+    refs.moreMenu.hidden = false;
+    refs.more.setAttribute('aria-expanded', 'true');
+  }
+
+  function toggleMoreMenu() {
+    if (isMoreMenuOpen()) closeMoreMenu();
+    else openMoreMenu();
+  }
+
+  function actionControlWidth(button) {
+    if (typeof button.getBoundingClientRect === 'function') {
+      const rect = button.getBoundingClientRect();
+      if (rect && rect.width > 0) return rect.width;
+    }
+    return button.id === 'player-speed' ? 46 : 44;
+  }
+
+  function requiredActionWidth() {
+    return secondaryButtons.reduce((total, button) => total + actionControlWidth(button), 0);
+  }
+
+  function applyMoreMode(compact) {
+    if (!refs.actionsZone || !refs.iconRow || !refs.moreMenu || !refs.more) return;
+    const next = Boolean(compact);
+    if (next === state.moreMode) return;
+    state.moreMode = next;
+    closeMoreMenu({ restoreFocus: false });
+    if (next) {
+      secondaryButtons.forEach((button) => refs.moreMenu.appendChild(button));
+      refs.actionsZone.dataset.moreMode = 'true';
+      refs.more.hidden = false;
+    } else {
+      const before = refs.close && refs.close.parentElement === refs.iconRow ? refs.close : null;
+      secondaryButtons.forEach((button) => refs.iconRow.insertBefore(button, before));
+      delete refs.actionsZone.dataset.moreMode;
+      refs.more.hidden = true;
+    }
+  }
+
+  function evaluateMoreMode() {
+    if (!refs.actionsZone || !refs.iconRow) return;
+    if (!refs.mediaPlayer || refs.mediaPlayer.hidden) return;
+    if (!isMobileViewport()) {
+      applyMoreMode(false);
+      return;
+    }
+    const iconWidth = refs.iconRow.clientWidth || 0;
+    const actionsWidth = refs.actionsZone.clientWidth || 0;
+    const available = iconWidth > 0 ? iconWidth : actionsWidth;
+    if (!available) return;
+    applyMoreMode(available < requiredActionWidth());
+  }
+
+  function refreshDockLayout() {
+    placeCloseForLayout();
+    evaluateMoreMode();
+    updateDockClearance();
+  }
+
+  function initDockLayout() {
+    on(win, 'resize', refreshDockLayout);
+    on(win, 'orientationchange', refreshDockLayout);
+    const visualViewport = win.visualViewport;
+    if (visualViewport && typeof visualViewport.addEventListener === 'function') {
+      on(visualViewport, 'resize', refreshDockLayout);
+    }
+    if (typeof win.matchMedia === 'function') {
+      let mobileMedia = null;
+      try {
+        mobileMedia = win.matchMedia('(max-width: 639px)');
+      } catch (error) {
+        mobileMedia = null;
+      }
+      if (mobileMedia) {
+        const handleChange = () => refreshDockLayout();
+        if (typeof mobileMedia.addEventListener === 'function') {
+          mobileMedia.addEventListener('change', handleChange);
+          state.cleanups.push(() => mobileMedia.removeEventListener('change', handleChange));
+        } else if (typeof mobileMedia.addListener === 'function') {
+          mobileMedia.addListener(handleChange);
+          state.cleanups.push(() => mobileMedia.removeListener(handleChange));
+        }
+      }
+    }
+    if (typeof win.ResizeObserver === 'function') {
+      const observer = new win.ResizeObserver(() => refreshDockLayout());
+      [refs.mediaPlayer, refs.reveal, refs.actionsZone, refs.iconRow].forEach((node) => {
+        if (node) observer.observe(node);
+      });
+      state.cleanups.push(() => observer.disconnect());
+    }
+    if (typeof win.MutationObserver === 'function') {
+      let drawerOpen = root.classList.contains('drawer-open');
+      const drawerObserver = new win.MutationObserver(() => {
+        const next = root.classList.contains('drawer-open');
+        if (next === drawerOpen) return;
+        drawerOpen = next;
+        updateDockClearance();
+      });
+      drawerObserver.observe(root, { attributes: true, attributeFilter: ['class'] });
+      state.cleanups.push(() => drawerObserver.disconnect());
+    }
+    if (refs.more) on(refs.more, 'click', toggleMoreMenu);
+    on(doc, 'click', (event) => {
+      if (!isMoreMenuOpen()) return;
+      const target = event.target;
+      if (refs.more && target && refs.more.contains(target)) return;
+      if (refs.moreMenu && target && refs.moreMenu.contains(target)) return;
+      closeMoreMenu({ restoreFocus: false });
+    });
+    state.cleanups.push(() => root.style.removeProperty('--dock-clearance'));
+    refreshDockLayout();
+  }
 
   // ---- persisted player settings -------------------------------------------
   const storedPlayer = safeRead(win, playerKey);
@@ -267,13 +527,47 @@ export function initPlayer(doc, win, options = {}) {
 
   // ---- persisted equalizer --------------------------------------------------
   const storedEq = safeRead(win, EQUALIZER_STORAGE_KEY);
+  function normalizeEqCustomPresets(list) {
+    if (!Array.isArray(list)) return [];
+    const seenIds = new Set();
+    const seenNames = new Set();
+    const out = [];
+    for (const item of list) {
+      if (out.length >= 16) break;
+      if (!item || typeof item !== 'object') continue;
+      const name = String(item.name || '').replace(/\s+/g, ' ').trim().slice(0, 32);
+      if (!name) continue;
+      const lower = name.toLowerCase();
+      if (seenNames.has(lower)) continue;
+      let id = String(item.id || '').replace(/^custom:/, '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
+      if (!id || seenIds.has(id)) id = `preset-${Date.now().toString(36)}-${out.length + 1}`;
+      if (seenIds.has(id)) continue;
+      const bands = EQUALIZER_FREQUENCIES.map((_, index) => {
+        const raw = Array.isArray(item.bands) ? item.bands[index] : 0;
+        return clamp(roundHalf(toNumber(raw)), -12, 12);
+      });
+      out.push({
+        id,
+        name,
+        preamp: clamp(roundHalf(toNumber(item.preamp)), -12, 6),
+        bands,
+      });
+      seenIds.add(id);
+      seenNames.add(lower);
+    }
+    return out;
+  }
   function normalizeEqState(input) {
     const source = input && typeof input === 'object' ? input : {};
-    const preset = Object.prototype.hasOwnProperty.call(EQUALIZER_PRESETS, source.preset)
-      ? source.preset
-      : source.preset === 'custom'
-        ? 'custom'
-        : 'flat';
+    const customPresets = normalizeEqCustomPresets(source.customPresets);
+    let preset = 'flat';
+    if (source.preset === 'custom') preset = 'custom';
+    else if (typeof source.preset === 'string' && source.preset.startsWith('custom:')) {
+      const id = source.preset.slice(7);
+      preset = customPresets.some((item) => item.id === id) ? `custom:${id}` : 'custom';
+    } else if (Object.prototype.hasOwnProperty.call(EQUALIZER_PRESETS, source.preset)) {
+      preset = source.preset;
+    }
     const bands = EQUALIZER_FREQUENCIES.map((_, index) => {
       const raw = Array.isArray(source.bands) ? source.bands[index] : 0;
       return clamp(roundHalf(toNumber(raw)), -12, 12);
@@ -283,6 +577,7 @@ export function initPlayer(doc, win, options = {}) {
       preset,
       preamp: clamp(roundHalf(toNumber(source.preamp)), -12, 6),
       bands,
+      customPresets,
     };
   }
   if (storedEq) state.eq = normalizeEqState(storedEq);
@@ -293,6 +588,12 @@ export function initPlayer(doc, win, options = {}) {
       preset: state.eq.preset,
       preamp: state.eq.preamp,
       bands: state.eq.bands.slice(),
+      customPresets: state.eq.customPresets.map((preset) => ({
+        id: preset.id,
+        name: preset.name,
+        preamp: preset.preamp,
+        bands: preset.bands.slice(),
+      })),
     });
   }
 
@@ -322,6 +623,224 @@ export function initPlayer(doc, win, options = {}) {
     state.cleanups.push(() => target.removeEventListener(type, handler, opts));
   }
 
+  function isRealTrack(track) {
+    return Boolean(track && track.src);
+  }
+
+  function syncArtworkGlyph(container, className, kind) {
+    if (!container) return;
+    let glyph = container.querySelector(`.${className}`);
+    if (glyph && glyph.dataset.kind === kind) return;
+    if (!glyph) {
+      glyph = doc.createElement('span');
+      glyph.className = className;
+      glyph.setAttribute('aria-hidden', 'true');
+      container.appendChild(glyph);
+    }
+    glyph.dataset.kind = kind;
+    glyph.textContent = '';
+    const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    const paths = kind === 'video'
+      ? [['M4 6h16v12H4z', 'none'], ['M10 9l5 3-5 3V9Z', 'currentColor']]
+      : [
+        ['M9 18V5l10-2v13', 'none'],
+        ['M3 18a3 3 0 1 0 6 0a3 3 0 1 0-6 0', 'none'],
+        ['M13 16a3 3 0 1 0 6 0a3 3 0 1 0-6 0', 'none'],
+      ];
+    paths.forEach(([d, fill]) => {
+      const path = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', d);
+      if (fill !== 'none') path.setAttribute('fill', fill);
+      svg.appendChild(path);
+    });
+    glyph.appendChild(svg);
+  }
+
+  function syncArtworkImage(container, current, url, className) {
+    if (!container) return current;
+    if (!url) {
+      if (current) current.hidden = true;
+      container.removeAttribute('data-has-artwork');
+      container.dataset.artState = 'none';
+      return current;
+    }
+    let img = current && current.isConnected ? current : container.querySelector(`img.${className}`);
+    if (!img) {
+      img = doc.createElement('img');
+      img.className = className;
+      img.alt = '';
+      img.setAttribute('decoding', 'async');
+      img.addEventListener('load', () => {
+        container.dataset.artState = 'ready';
+        container.setAttribute('data-has-artwork', 'true');
+      });
+      img.addEventListener('error', () => {
+        img.hidden = true;
+        container.removeAttribute('data-has-artwork');
+        container.dataset.artState = 'none';
+      });
+      container.appendChild(img);
+    }
+    img.hidden = false;
+    if (img.getAttribute('src') !== url) {
+      container.dataset.artState = 'loading';
+      container.removeAttribute('data-has-artwork');
+      img.src = url;
+      return img;
+    }
+    if (img.complete && img.naturalWidth > 0) {
+      container.dataset.artState = 'ready';
+      container.setAttribute('data-has-artwork', 'true');
+    } else if (!container.dataset.artState || container.dataset.artState === 'none') {
+      container.dataset.artState = 'loading';
+    }
+    return img;
+  }
+
+  function ensureAudio() {
+    if (state.audio) return state.audio;
+    let audio = null;
+    try {
+      if (typeof win.Audio === 'function') audio = new win.Audio();
+      else if (doc && typeof doc.createElement === 'function') audio = doc.createElement('audio');
+    } catch (error) {
+      audio = null;
+    }
+    if (!audio) return null;
+    try { audio.preload = 'metadata'; } catch (error) { /* ignore */ }
+    on(audio, 'loadedmetadata', onAudioLoadedMetadata);
+    on(audio, 'durationchange', onAudioLoadedMetadata);
+    on(audio, 'timeupdate', onAudioTimeUpdate);
+    on(audio, 'ended', onAudioEnded);
+    on(audio, 'error', onAudioError);
+    state.audio = audio;
+    state.audioTrackId = '';
+    return audio;
+  }
+
+  function syncAudioSettings() {
+    const audio = state.audio;
+    if (!audio) return;
+    try { audio.volume = clamp(state.volume, 0, 1); } catch (error) { /* ignore */ }
+    try { audio.muted = Boolean(state.muted); } catch (error) { /* ignore */ }
+    try {
+      audio.playbackRate = state.speed;
+      audio.defaultPlaybackRate = state.speed;
+    } catch (error) { /* ignore */ }
+  }
+
+  function pauseAudio() {
+    if (!state.audio) return;
+    try { state.audio.pause(); } catch (error) { /* ignore */ }
+  }
+
+  function detachAudio() {
+    if (!state.audio) return;
+    pauseAudio();
+    try {
+      if (typeof state.audio.removeAttribute === 'function') state.audio.removeAttribute('src');
+      else state.audio.src = '';
+    } catch (error) { /* ignore */ }
+    try {
+      if (typeof state.audio.load === 'function') state.audio.load();
+    } catch (error) { /* ignore */ }
+    state.audioTrackId = '';
+  }
+
+  function playAudioSilently() {
+    const audio = state.audio;
+    if (!audio) return;
+    syncAudioSettings();
+    try {
+      if (typeof audio.play !== 'function') return;
+      const started = audio.play();
+      if (started && typeof started.catch === 'function') {
+        started.catch(() => {
+          if (state.destroyed || !state.playing) return;
+          state.playing = false;
+          stopTimer();
+          syncTransportUi();
+          rebuildQueue();
+          announce(`Could not play ${currentTrack().title}`);
+        });
+      }
+    } catch (error) {
+      if (!state.destroyed && state.playing) {
+        state.playing = false;
+        stopTimer();
+        syncTransportUi();
+        rebuildQueue();
+        announce(`Could not play ${currentTrack().title}`);
+      }
+    }
+  }
+
+  function loadAudioForTrack(track, { autoplay = false } = {}) {
+    if (!isRealTrack(track)) {
+      if (state.audio && state.audioTrackId) detachAudio();
+      return;
+    }
+    const audio = ensureAudio();
+    if (!audio) return;
+    const id = String(track.id);
+    if (state.audioTrackId !== id) {
+      pauseAudio();
+      state.audioTrackId = id;
+      try { audio.src = track.src; } catch (error) {
+        try { audio.setAttribute('src', track.src); } catch (innerError) { /* ignore */ }
+      }
+      try {
+        if (typeof audio.load === 'function') audio.load();
+      } catch (error) { /* ignore */ }
+      try { audio.currentTime = 0; } catch (error) { /* ignore */ }
+    }
+    syncAudioSettings();
+    if (autoplay) playAudioSilently();
+  }
+
+  function onAudioLoadedMetadata() {
+    if (!state.audio) return;
+    const track = currentTrack();
+    if (!isRealTrack(track) || state.audioTrackId !== String(track.id)) return;
+    const duration = Number(state.audio.duration);
+    if (Number.isFinite(duration) && duration > 0) {
+      track.duration = duration;
+      updateTrackInfo();
+      updateTimelineUi();
+      rebuildQueue();
+    }
+  }
+
+  function onAudioTimeUpdate() {
+    if (!state.audio) return;
+    const track = currentTrack();
+    if (!isRealTrack(track) || state.audioTrackId !== String(track.id)) return;
+    const time = Number(state.audio.currentTime);
+    if (!Number.isFinite(time)) return;
+    state.position = clamp(time, 0, track.duration || time);
+    updateTimelineUi();
+    updateLyrics();
+  }
+
+  function onAudioEnded() {
+    const track = currentTrack();
+    if (!isRealTrack(track) || state.audioTrackId !== String(track.id)) return;
+    handleTrackEnd();
+  }
+
+  function onAudioError() {
+    const track = currentTrack();
+    if (!isRealTrack(track) || state.audioTrackId !== String(track.id)) return;
+    if (!state.playing) return;
+    state.playing = false;
+    stopTimer();
+    syncTransportUi();
+    rebuildQueue();
+    announce(`Could not play ${track.title}`);
+  }
+
   function setRangeProgress(input, value, min, max) {
     if (!input) return;
     const span = max - min;
@@ -338,9 +857,22 @@ export function initPlayer(doc, win, options = {}) {
     if (refs.fsTitle) refs.fsTitle.textContent = track.title;
     if (refs.fsArtist) refs.fsArtist.textContent = track.artist;
     if (refs.fsMonogram) refs.fsMonogram.textContent = track.monogram;
-    if (refs.fsAlbum) refs.fsAlbum.textContent = track.album || track.title;
+    if (refs.fsAlbum) {
+      const albumText = track.album && track.album !== track.title ? track.album : '';
+      refs.fsAlbum.textContent = albumText;
+      refs.fsAlbum.hidden = !albumText;
+    }
     if (refs.duration) refs.duration.textContent = formatTime(track.duration);
     if (refs.fsDuration) refs.fsDuration.textContent = formatTime(track.duration);
+    const real = isRealTrack(track);
+    if (refs.previewBadge) refs.previewBadge.hidden = real;
+    if (refs.fsPreview) refs.fsPreview.hidden = real;
+    const kind = track.mediaType === 'video' ? 'video' : 'audio';
+    syncArtworkGlyph(refs.artworkFrame, 'player-artwork-glyph', kind);
+    syncArtworkGlyph(refs.fsArtworkFrame, 'player-fs-artwork-glyph', kind);
+    const artwork = safeArtworkUrl(track.artwork);
+    state.artworkImage = syncArtworkImage(refs.artworkFrame, state.artworkImage, artwork, 'player-artwork-image');
+    state.fsArtworkImage = syncArtworkImage(refs.fsArtworkFrame, state.fsArtworkImage, artwork, 'player-fs-artwork-image');
   }
 
   function syncTransportUi() {
@@ -404,6 +936,7 @@ export function initPlayer(doc, win, options = {}) {
       input.setAttribute('aria-valuetext', `${volumeValue}%`);
       input.disabled = state.muted;
     });
+    syncAudioSettings();
   }
 
   function rebuildQueue() {
@@ -422,6 +955,17 @@ export function initPlayer(doc, win, options = {}) {
       mark.className = 'player-queue-mark';
       mark.setAttribute('aria-hidden', 'true');
       mark.textContent = track.monogram;
+      const queueArtwork = safeArtworkUrl(track.artwork);
+      if (queueArtwork) {
+        const art = doc.createElement('img');
+        art.className = 'player-queue-art-image';
+        art.alt = '';
+        art.setAttribute('loading', 'lazy');
+        art.setAttribute('decoding', 'async');
+        art.addEventListener('error', () => { art.remove(); });
+        art.src = queueArtwork;
+        mark.appendChild(art);
+      }
 
       const meta = doc.createElement('span');
       meta.className = 'player-queue-meta';
@@ -496,9 +1040,32 @@ export function initPlayer(doc, win, options = {}) {
       else item.removeAttribute('aria-current');
     });
     const activeItem = items[active];
-    if (activeItem && !refs.fullscreen.hidden && typeof activeItem.scrollIntoView === 'function') {
+    if (activeItem && !refs.fullscreen.hidden) scrollActiveLyric(activeItem);
+  }
+
+  function scrollActiveLyric(activeItem) {
+    if (!activeItem || refs.fullscreen.hidden) return;
+    const behavior = reducedMotion() ? 'auto' : 'smooth';
+    const scroller = refs.fullscreen.querySelector('.player-fullscreen-body');
+    if (scroller && typeof scroller.scrollTo === 'function'
+      && scroller.scrollHeight > scroller.clientHeight + 1
+      && typeof activeItem.getBoundingClientRect === 'function') {
+      const itemRect = activeItem.getBoundingClientRect();
+      const scrollerRect = scroller.getBoundingClientRect();
+      if (itemRect.height > 0 && scrollerRect.height > 0) {
+        const top = scroller.scrollTop + (itemRect.top - scrollerRect.top)
+          - (scrollerRect.height - itemRect.height) / 2;
+        try {
+          scroller.scrollTo({ top: Math.max(0, top), behavior });
+          return;
+        } catch (error) {
+          /* Fall back to scrollIntoView when scrollTo is unavailable. */
+        }
+      }
+    }
+    if (typeof activeItem.scrollIntoView === 'function') {
       try {
-        activeItem.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
+        activeItem.scrollIntoView({ block: 'center', behavior });
       } catch (error) {
         activeItem.scrollIntoView();
       }
@@ -521,6 +1088,8 @@ export function initPlayer(doc, win, options = {}) {
       refs.reveal.hidden = !dockHidden;
       refs.reveal.setAttribute('aria-expanded', String(!dockHidden));
     }
+    updateDockClearance();
+    evaluateMoreMode();
   }
 
   // ---- simulated playback ---------------------------------------------------
@@ -538,6 +1107,10 @@ export function initPlayer(doc, win, options = {}) {
 
   function tick() {
     if (state.destroyed || !state.playing) return;
+    if (isRealTrack(currentTrack())) {
+      stopTimer();
+      return;
+    }
     const now = Date.now();
     const elapsed = Math.max(0, (now - state.lastTick) / 1000);
     state.lastTick = now;
@@ -564,6 +1137,14 @@ export function initPlayer(doc, win, options = {}) {
     if (state.repeat === 'one') {
       state.position = 0;
       state.lastTick = Date.now();
+      if (isRealTrack(track)) {
+        if (state.audio) {
+          try { state.audio.currentTime = 0; } catch (error) { /* ignore */ }
+        }
+        if (state.playing) playAudioSilently();
+      } else if (state.playing) {
+        startTimer();
+      }
       updateTimelineUi();
       updateLyrics({ forceScroll: true });
       announce(`Replaying ${track.title}`);
@@ -592,21 +1173,38 @@ export function initPlayer(doc, win, options = {}) {
 
   function setPlaying(next, announceIt = true) {
     if (state.destroyed) return;
+    const track = currentTrack();
     const playing = Boolean(next);
-    if (playing && state.position >= currentTrack().duration) state.position = 0;
+    const real = isRealTrack(track);
+    if (playing && state.position >= track.duration) {
+      state.position = 0;
+      if (real && state.audio) {
+        try { state.audio.currentTime = 0; } catch (error) { /* ignore */ }
+      }
+    }
     state.playing = playing;
     if (playing) {
       state.lastTick = Date.now();
-      startTimer();
+      if (real) {
+        stopTimer();
+        if (state.audioTrackId !== String(track.id)) {
+          loadAudioForTrack(track, { autoplay: true });
+        } else {
+          playAudioSilently();
+        }
+      } else {
+        startTimer();
+      }
     } else {
       stopTimer();
+      if (real) pauseAudio();
     }
     syncTransportUi();
     rebuildQueue();
     updateTimelineUi();
     updateLyrics();
     if (announceIt) {
-      announce(playing ? `Playing ${currentTrack().title}` : `Paused ${currentTrack().title}`);
+      announce(playing ? `Playing ${track.title}` : `Paused ${track.title}`);
     }
   }
 
@@ -616,16 +1214,19 @@ export function initPlayer(doc, win, options = {}) {
     const next = ((index % count) + count) % count;
     state.index = next;
     state.position = 0;
-    if (autoplay) {
-      state.playing = true;
-      state.lastTick = Date.now();
-      startTimer();
-    } else if (state.playing) {
-      state.lastTick = Date.now();
+    if (autoplay) state.playing = true;
+    const track = currentTrack();
+    state.lastTick = Date.now();
+    if (isRealTrack(track)) {
+      stopTimer();
+      loadAudioForTrack(track, { autoplay: state.playing });
+    } else {
+      loadAudioForTrack(track, { autoplay: false });
+      if (state.playing) startTimer();
+      else stopTimer();
     }
     renderAll();
     if (announceChange) {
-      const track = currentTrack();
       announce(state.playing ? `Playing ${track.title}` : `Track: ${track.title}`);
     }
   }
@@ -642,10 +1243,14 @@ export function initPlayer(doc, win, options = {}) {
   function previousTrack() {
     if (state.position > 3) {
       state.position = 0;
+      const track = currentTrack();
+      if (isRealTrack(track) && state.audio) {
+        try { state.audio.currentTime = 0; } catch (error) { /* ignore */ }
+      }
       if (state.playing) state.lastTick = Date.now();
       updateTimelineUi();
       updateLyrics({ forceScroll: true });
-      announce(`Restarted ${currentTrack().title}`);
+      announce(`Restarted ${track.title}`);
       return;
     }
     const count = state.tracks.length;
@@ -662,7 +1267,13 @@ export function initPlayer(doc, win, options = {}) {
     const track = currentTrack();
     const ratio = clamp(toNumber(value) / 1000, 0, 1);
     state.position = ratio * track.duration;
-    if (state.playing) state.lastTick = Date.now();
+    if (isRealTrack(track)) {
+      if (state.audio) {
+        try { state.audio.currentTime = state.position; } catch (error) { /* ignore */ }
+      }
+    } else if (state.playing) {
+      state.lastTick = Date.now();
+    }
     updateTimelineUi();
     updateLyrics();
     if (announceSeek) {
@@ -713,6 +1324,7 @@ export function initPlayer(doc, win, options = {}) {
   // ---- dock visibility ------------------------------------------------------
   function hideDock() {
     if (refs.mediaPlayer.hidden) return;
+    closeMoreMenu({ restoreFocus: false });
     refs.mediaPlayer.hidden = true;
     updateDockVisibility();
     if (refs.reveal && typeof refs.reveal.focus === 'function') refs.reveal.focus();
@@ -759,6 +1371,7 @@ export function initPlayer(doc, win, options = {}) {
       applyPane(pane, { announcePane: true });
       return;
     }
+    closeMoreMenu({ restoreFocus: false });
     state.opener = opener && opener !== doc.body ? opener : (doc.activeElement && doc.activeElement !== doc.body ? doc.activeElement : el('player-expand'));
     state.fullscreen = true;
     refs.fullscreen.hidden = false;
@@ -801,6 +1414,11 @@ export function initPlayer(doc, win, options = {}) {
   }
 
   function onDocumentKeydown(event) {
+    if (event.key === 'Escape' && isMoreMenuOpen()) {
+      event.preventDefault();
+      closeMoreMenu({ restoreFocus: true });
+      return;
+    }
     if (refs.fullscreen.hidden) return;
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -832,6 +1450,91 @@ export function initPlayer(doc, win, options = {}) {
   const eqBandInputs = [];
   const eqBandOutputs = [];
 
+  function signedDb(value) {
+    const n = roundHalf(Number(value) || 0);
+    return `${n > 0 ? '+' : ''}${n} dB`;
+  }
+
+  function setEqBandFill(input, value) {
+    if (!input) return;
+    const percent = clamp(((value + 12) / 24) * 100, 0, 100);
+    input.style.setProperty('--eq-fill', `${percent.toFixed(1)}%`);
+  }
+
+  function setPresetStatus(message, tone = '') {
+    if (!refs.eqPresetStatus) return;
+    refs.eqPresetStatus.textContent = message || '';
+    if (tone) refs.eqPresetStatus.dataset.tone = tone;
+    else delete refs.eqPresetStatus.dataset.tone;
+  }
+
+  function selectedCustomPreset() {
+    if (typeof state.eq.preset !== 'string' || !state.eq.preset.startsWith('custom:')) return null;
+    const id = state.eq.preset.slice(7);
+    return state.eq.customPresets.find((preset) => preset.id === id) || null;
+  }
+
+  function syncPresetDeleteButton() {
+    if (!refs.eqPresetDelete) return;
+    const custom = selectedCustomPreset();
+    refs.eqPresetDelete.disabled = !custom;
+    refs.eqPresetDelete.setAttribute(
+      'aria-label',
+      custom ? `Delete preset ${custom.name}` : 'Delete selected custom preset'
+    );
+  }
+
+  function renderPresetOptions() {
+    if (!refs.eqPreset) return;
+    refs.eqPreset.textContent = '';
+    Object.keys(EQUALIZER_PRESETS).forEach((key) => {
+      if (key === 'custom') return;
+      const option = doc.createElement('option');
+      option.value = key;
+      option.textContent = EQUALIZER_PRESET_LABELS[key] || key;
+      refs.eqPreset.appendChild(option);
+    });
+    state.eq.customPresets.forEach((preset) => {
+      const option = doc.createElement('option');
+      option.value = `custom:${preset.id}`;
+      option.textContent = preset.name;
+      refs.eqPreset.appendChild(option);
+    });
+    const custom = doc.createElement('option');
+    custom.value = 'custom';
+    custom.textContent = EQUALIZER_PRESET_LABELS.custom || 'Custom';
+    refs.eqPreset.appendChild(custom);
+    const values = Array.from(refs.eqPreset.options).map((option) => option.value);
+    if (!values.includes(state.eq.preset)) state.eq.preset = 'flat';
+    refs.eqPreset.value = state.eq.preset;
+  }
+
+  function updatePreampGuide() {
+    if (!refs.eqPreampGuide) return;
+    const maxBoost = Math.max(0, ...state.eq.bands);
+    const peak = roundHalf(state.eq.preamp + maxBoost);
+    const suggested = maxBoost > 0 ? -maxBoost : 0;
+    if (peak > 0 && maxBoost > 0) {
+      refs.eqPreampGuide.textContent = `Peak output ${signedDb(peak)} may clip. Lower Preamp to ${signedDb(suggested)} or below.`;
+      refs.eqPreampGuide.dataset.tone = 'warn';
+    } else if (peak > 0) {
+      refs.eqPreampGuide.textContent = `Preamp adds ${signedDb(peak)} with no band boosts. Lower Preamp to 0 dB for headroom.`;
+      refs.eqPreampGuide.dataset.tone = 'warn';
+    } else if (maxBoost > 0) {
+      refs.eqPreampGuide.textContent = `Peak output ${signedDb(peak)} — headroom safe. Suggested Preamp ${signedDb(suggested)}.`;
+      refs.eqPreampGuide.dataset.tone = 'ok';
+    } else {
+      refs.eqPreampGuide.textContent = `No bands boosting. Peak output ${signedDb(peak)}.`;
+      refs.eqPreampGuide.dataset.tone = 'ok';
+    }
+  }
+
+  function markCustomPreset() {
+    if (state.eq.preset === 'custom') return;
+    state.eq.preset = 'custom';
+    if (refs.eqPreset) refs.eqPreset.value = 'custom';
+  }
+
   function buildEqualizer() {
     if (!refs.eqBands) return;
     refs.eqBands.textContent = '';
@@ -855,7 +1558,9 @@ export function initPlayer(doc, win, options = {}) {
       input.step = '0.5';
       input.value = String(state.eq.bands[index]);
       input.setAttribute('aria-label', `${frequency} Hz`);
+      input.setAttribute('aria-valuetext', `${state.eq.bands[index]} dB`);
       input.dataset.eqBand = String(index);
+      setEqBandFill(input, state.eq.bands[index]);
 
       const output = doc.createElement('output');
       output.htmlFor = input.id;
@@ -866,10 +1571,10 @@ export function initPlayer(doc, win, options = {}) {
         state.eq.bands[index] = value;
         output.textContent = `${value} dB`;
         input.setAttribute('aria-valuetext', `${value} dB`);
-        if (state.eq.preset !== 'custom') {
-          state.eq.preset = 'custom';
-          if (refs.eqPreset) refs.eqPreset.value = 'custom';
-        }
+        setEqBandFill(input, value);
+        markCustomPreset();
+        syncPresetDeleteButton();
+        updatePreampGuide();
         persistEq();
       });
 
@@ -880,11 +1585,18 @@ export function initPlayer(doc, win, options = {}) {
       eqBandInputs.push(input);
       eqBandOutputs.push(output);
     });
+    renderPresetOptions();
+    const saved = selectedCustomPreset();
+    if (saved && refs.eqPresetName) refs.eqPresetName.value = saved.name;
   }
 
   function syncEqUi() {
     if (refs.eqEnabled) refs.eqEnabled.checked = state.eq.enabled;
-    if (refs.eqPreset) refs.eqPreset.value = state.eq.preset;
+    if (refs.eqPreset) {
+      const values = Array.from(refs.eqPreset.options).map((option) => option.value);
+      if (!values.includes(state.eq.preset)) state.eq.preset = 'flat';
+      refs.eqPreset.value = state.eq.preset;
+    }
     const preamp = state.eq.preamp;
     if (refs.eqPreamp) {
       refs.eqPreamp.value = String(preamp);
@@ -898,26 +1610,113 @@ export function initPlayer(doc, win, options = {}) {
       if (input) {
         input.value = String(value);
         input.setAttribute('aria-valuetext', `${value} dB`);
+        setEqBandFill(input, value);
       }
       if (output) output.textContent = `${value} dB`;
     });
+    updatePreampGuide();
+    syncPresetDeleteButton();
   }
 
   function applyPreset(name) {
+    if (typeof name === 'string' && name.startsWith('custom:')) {
+      const id = name.slice(7);
+      const custom = state.eq.customPresets.find((preset) => preset.id === id);
+      if (!custom) return;
+      state.eq.preset = `custom:${id}`;
+      state.eq.bands = custom.bands.slice();
+      state.eq.preamp = custom.preamp;
+      if (refs.eqPresetName) refs.eqPresetName.value = custom.name;
+      persistEq();
+      syncEqUi();
+      setPresetStatus(`Loaded ${custom.name}.`, 'ok');
+      announce(`${custom.name} preset`);
+      return;
+    }
     const preset = EQUALIZER_PRESETS[name];
     if (!preset) return;
     state.eq.preset = name;
     state.eq.bands = preset.bands.slice();
     state.eq.preamp = preset.preamp;
+    if (refs.eqPresetName) refs.eqPresetName.value = '';
     persistEq();
     syncEqUi();
+    setPresetStatus('', '');
     announce(`${EQUALIZER_PRESET_LABELS[name]} preset`);
+  }
+
+  function saveCustomPreset() {
+    const nameInput = refs.eqPresetName;
+    const name = String(nameInput ? nameInput.value : '').replace(/\s+/g, ' ').trim().slice(0, 32);
+    if (!name) {
+      setPresetStatus('Enter a preset name to save.', 'error');
+      if (nameInput && typeof nameInput.focus === 'function') {
+        try { nameInput.focus(); } catch (error) { /* ignore */ }
+      }
+      return false;
+    }
+    let target = selectedCustomPreset();
+    if (!target) {
+      target = state.eq.customPresets.find((preset) => preset.name.toLowerCase() === name.toLowerCase()) || null;
+    }
+    if (!target) {
+      if (state.eq.customPresets.length >= 16) {
+        setPresetStatus('Preset limit reached (16). Delete a preset first.', 'error');
+        return false;
+      }
+      let id = '';
+      let attempt = 0;
+      do {
+        attempt += 1;
+        id = `preset-${Date.now().toString(36)}${attempt > 1 ? `-${attempt}` : ''}`;
+      } while (state.eq.customPresets.some((preset) => preset.id === id));
+      target = { id, name, preamp: state.eq.preamp, bands: state.eq.bands.slice() };
+      state.eq.customPresets.push(target);
+    } else {
+      target.name = name;
+      target.preamp = state.eq.preamp;
+      target.bands = state.eq.bands.slice();
+    }
+    state.eq.preset = `custom:${target.id}`;
+    if (nameInput) nameInput.value = target.name;
+    renderPresetOptions();
+    syncEqUi();
+    persistEq();
+    setPresetStatus(`Saved preset ${target.name}.`, 'ok');
+    announce(`Saved preset ${target.name}`);
+    return true;
+  }
+
+  function deleteCustomPreset() {
+    const custom = selectedCustomPreset();
+    if (!custom) return false;
+    const index = state.eq.customPresets.findIndex((preset) => preset.id === custom.id);
+    if (index < 0) return false;
+    state.eq.customPresets.splice(index, 1);
+    state.eq.preset = 'custom';
+    if (refs.eqPresetName) refs.eqPresetName.value = '';
+    renderPresetOptions();
+    syncEqUi();
+    persistEq();
+    setPresetStatus(`Deleted preset ${custom.name}.`, 'ok');
+    announce(`Deleted preset ${custom.name}`);
+    if (refs.eqPreset && typeof refs.eqPreset.focus === 'function') {
+      try { refs.eqPreset.focus(); } catch (error) { /* ignore */ }
+    }
+    return true;
   }
 
   // ---- wiring ---------------------------------------------------------------
   buildEqualizer();
   renderAll();
+  initDockLayout();
   updateDockVisibility();
+  {
+    const initialTrack = currentTrack();
+    if (initialTrack && isRealTrack(initialTrack)) {
+      loadAudioForTrack(initialTrack, { autoplay: false });
+    }
+  }
 
   const actionHandlers = {
     toggle: () => setPlaying(!state.playing, true),
@@ -974,6 +1773,7 @@ export function initPlayer(doc, win, options = {}) {
       if (value === 'custom') {
         state.eq.preset = 'custom';
         persistEq();
+        syncPresetDeleteButton();
         return;
       }
       applyPreset(value);
@@ -987,16 +1787,26 @@ export function initPlayer(doc, win, options = {}) {
       if (refs.eqPreampValue) refs.eqPreampValue.textContent = `${value} dB`;
       refs.eqPreamp.setAttribute('aria-valuetext', `${value} dB`);
       setRangeProgress(refs.eqPreamp, value, -12, 6);
-      if (state.eq.preset !== 'custom') {
-        state.eq.preset = 'custom';
-        if (refs.eqPreset) refs.eqPreset.value = 'custom';
-      }
+      markCustomPreset();
+      syncPresetDeleteButton();
+      updatePreampGuide();
       persistEq();
     });
   }
 
+  if (refs.eqPresetSave) {
+    on(refs.eqPresetSave, 'click', () => saveCustomPreset());
+  }
+
+  if (refs.eqPresetDelete) {
+    on(refs.eqPresetDelete, 'click', () => deleteCustomPreset());
+  }
+
   if (refs.eqForm) {
-    on(refs.eqForm, 'submit', (event) => event.preventDefault());
+    on(refs.eqForm, 'submit', (event) => {
+      event.preventDefault();
+      saveCustomPreset();
+    });
   }
 
   on(doc, 'keydown', onDocumentKeydown);
@@ -1005,6 +1815,7 @@ export function initPlayer(doc, win, options = {}) {
     if (state.destroyed) return;
     state.destroyed = true;
     stopTimer();
+    if (state.audio) pauseAudio();
     state.cleanups.forEach((cleanup) => cleanup());
     state.cleanups.length = 0;
     if (!refs.fullscreen.hidden) closeFullscreen(false);
@@ -1016,12 +1827,23 @@ export function initPlayer(doc, win, options = {}) {
     pause: () => setPlaying(false, true),
     setQueue(nextTracks, { startIndex = 0, autoplay = false } = {}) {
       state.tracks = normalizeTracks(nextTracks);
-      state.index = clamp(Math.floor(startIndex), 0, state.tracks.length - 1);
+      state.index = state.tracks.length
+        ? clamp(Math.floor(startIndex), 0, state.tracks.length - 1)
+        : 0;
       state.position = 0;
-      if (autoplay) {
-        state.playing = true;
-        state.lastTick = Date.now();
-        startTimer();
+      if (autoplay) state.playing = true;
+      const track = currentTrack();
+      state.lastTick = Date.now();
+      if (track && isRealTrack(track)) {
+        stopTimer();
+        loadAudioForTrack(track, { autoplay: state.playing });
+        if (state.audio) {
+          try { state.audio.currentTime = 0; } catch (error) { /* ignore */ }
+        }
+      } else if (track) {
+        loadAudioForTrack(track, { autoplay: false });
+        if (state.playing) startTimer();
+        else stopTimer();
       }
       renderAll();
     },
@@ -1043,6 +1865,12 @@ export function initPlayer(doc, win, options = {}) {
           preset: state.eq.preset,
           preamp: state.eq.preamp,
           bands: state.eq.bands.slice(),
+          customPresets: state.eq.customPresets.map((preset) => ({
+            id: preset.id,
+            name: preset.name,
+            preamp: preset.preamp,
+            bands: preset.bands.slice(),
+          })),
         },
       };
     },

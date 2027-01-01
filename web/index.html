@@ -19,6 +19,7 @@
   <body>
     <div class="app-shell" data-sidebar-collapsed="false" data-drawer-open="false">
       <a class="skip-link" href="#main-content">Skip to main content</a>
+      <div class="desktop-drag-region" aria-hidden="true"></div>
 
       <div id="sidebar-scrim" class="sidebar-scrim" aria-hidden="true"></div>
 
@@ -214,6 +215,56 @@
               <span class="visually-hidden">Connection: </span><span class="connection-label">Online</span>
             </div>
 
+            <a
+              id="desktop-install-button"
+              class="desktop-install-button"
+              href="https://github.com/carsrock60/Puffin/releases/latest"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Download the Puffin desktop app"
+              title="Download the Puffin desktop app"
+              hidden
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 4v11" />
+                <path d="m7.5 10.5 4.5 4.5 4.5-4.5" />
+                <path d="M5 19h14" />
+              </svg>
+              <span class="desktop-install-label">Install app</span>
+            </a>
+
+            <div class="topbar-menu-wrap">
+              <button
+                id="update-indicator"
+                class="icon-button update-indicator"
+                type="button"
+                aria-label="Puffin menu and updates"
+                title="Updates and app menu"
+                aria-haspopup="menu"
+                aria-expanded="false"
+                aria-controls="topbar-menu"
+                hidden
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 4v11" />
+                  <path d="m7.5 10.5 4.5 4.5 4.5-4.5" />
+                  <path d="M5 19h14" />
+                </svg>
+                <span class="update-dot" aria-hidden="true" hidden></span>
+              </button>
+
+              <div id="topbar-menu" class="topbar-menu" role="menu" aria-label="Puffin desktop menu" hidden>
+                <div class="topbar-menu-head" role="none">
+                  <p id="desktop-app-info" class="topbar-menu-app">Puffin desktop</p>
+                  <p id="update-status" class="topbar-menu-status" role="status" aria-live="polite">Updates are available in the installed Puffin app.</p>
+                </div>
+                <button id="update-action" class="topbar-menu-item" type="button" role="menuitem">Check for updates</button>
+                <button id="update-auto-check" class="topbar-menu-item topbar-menu-check" type="button" role="menuitemcheckbox" aria-checked="true">Check for updates automatically</button>
+                <div class="topbar-menu-separator" role="separator"></div>
+                <button id="desktop-devtools" class="topbar-menu-item" type="button" role="menuitem">Toggle developer tools</button>
+              </div>
+            </div>
+
             <button
               id="theme-toggle"
               class="icon-button"
@@ -232,6 +283,18 @@
                 </svg>
               </span>
             </button>
+
+            <div id="window-controls" class="window-controls" role="group" aria-label="Window controls" hidden>
+              <button id="window-minimize" class="window-control" type="button" aria-label="Minimize window" title="Minimize">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
+              </button>
+              <button id="window-maximize" class="window-control" type="button" aria-label="Maximize or restore window" title="Maximize">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="5.5" width="13" height="13" rx="1.5" /></svg>
+              </button>
+              <button id="window-close" class="window-control window-control-close" type="button" aria-label="Close window" title="Close">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+              </button>
+            </div>
           </div>
         </header>
       </div>
@@ -240,7 +303,7 @@
         <div class="ambient-glow" aria-hidden="true" data-active="false"></div>
         <div class="app-main">
           <main id="main-content" tabindex="-1">
-            <section class="view-panel" id="discover-panel" data-view="discover" aria-labelledby="discover-title" aria-busy="true">
+            <section class="view-panel" id="discover-panel" data-composition="media" data-view="discover" aria-labelledby="discover-title" aria-busy="true">
               <header class="view-header">
                 <div class="view-heading">
                   <h1 id="discover-title" class="type-page">Discover</h1>
@@ -313,16 +376,19 @@
                 <span class="empty-state-mark" aria-hidden="true"></span>
                 <h2 id="discover-empty-title" class="type-section">Nothing recommended yet</h2>
                 <p id="discover-empty-copy" class="type-secondary">Recommendations grow from what you import and listen to.</p>
-                <div class="empty-state-actions">
-                  <a class="secondary-button" href="#download" data-view="download">Add music</a>
+                <div id="discover-empty-actions" class="empty-state-actions">
                   <a class="secondary-button" href="#library" data-view="library">Open Library</a>
                 </div>
+                <details id="discover-empty-details" class="discover-empty-details" hidden>
+                  <summary>Details</summary>
+                  <p id="discover-empty-detail-text" class="type-secondary"></p>
+                </details>
               </div>
 
               <p id="discover-live" class="visually-hidden" role="status" aria-live="polite"></p>
             </section>
 
-            <section class="view-panel" id="home-panel" data-view="home" aria-labelledby="home-title" aria-busy="true" hidden>
+            <section class="view-panel" id="home-panel" data-composition="media" data-view="home" aria-labelledby="home-title" aria-busy="true" hidden>
               <header class="view-header">
                 <div class="view-heading">
                   <h1 id="home-title" class="type-page">Home</h1>
@@ -331,11 +397,10 @@
 
               <div id="home-empty" class="empty-state" hidden>
                 <span class="empty-state-mark" aria-hidden="true"></span>
-                <h2 class="type-section">Your listening home starts here</h2>
-                <p class="type-secondary">Recently played music and quick playlists will show up here.</p>
+                <h2 class="type-section">No recent plays</h2>
+                <p class="type-secondary">Play something from your Library and it will show up here.</p>
                 <div class="empty-state-actions">
-                  <a class="secondary-button" href="#download" data-view="download">Add music</a>
-                  <a class="secondary-button" href="#discover" data-view="discover">Explore Discover</a>
+                  <a class="primary-button" href="#library" data-view="library">Open Library</a>
                 </div>
               </div>
 
@@ -380,126 +445,735 @@
               <p id="home-status" class="visually-hidden" role="status" aria-live="polite"></p>
             </section>
 
-            <section class="view-panel" id="listen-panel" data-view="listen" aria-labelledby="listen-title" hidden>
+            <section class="view-panel" id="listen-panel" data-composition="media" data-view="listen" aria-labelledby="listen-title" aria-busy="true" hidden>
               <header class="view-header">
                 <div class="view-heading">
                   <h1 id="listen-title" class="type-page">Listen</h1>
                 </div>
               </header>
-              <div class="empty-state">
-                <span class="empty-state-mark" aria-hidden="true"></span>
-                <h2 class="type-section">No audio yet</h2>
-                <p class="type-secondary">Downloaded and imported audio lands here.</p>
-                <div class="empty-state-actions">
-                  <a class="secondary-button" href="#download" data-view="download">Download audio</a>
-                  <a class="secondary-button" href="#library" data-view="library">Open Library</a>
+
+              <div id="listen-content" hidden>
+                <section id="listen-featured-section" class="media-section" aria-labelledby="listen-featured-heading" hidden>
+                  <h2 id="listen-featured-heading" class="visually-hidden">Featured audio</h2>
+                  <div id="listen-featured" class="media-featured"></div>
+                </section>
+
+                <section id="listen-recent-section" class="media-section" aria-labelledby="listen-recent-title" hidden>
+                  <div class="section-head">
+                    <div class="section-heading">
+                      <h2 id="listen-recent-title">Recently played</h2>
+                    </div>
+                    <div class="carousel-controls" role="group" aria-label="Recently played audio scrolling">
+                      <button id="listen-recent-left" class="icon-button round-button carousel-button" type="button" aria-controls="listen-recent-list" aria-label="Scroll recently played audio left" title="Scroll left">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6" /></svg>
+                      </button>
+                      <button id="listen-recent-right" class="icon-button round-button carousel-button" type="button" aria-controls="listen-recent-list" aria-label="Scroll recently played audio right" title="Scroll right">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6" /></svg>
+                      </button>
+                    </div>
+                  </div>
+                  <div id="listen-recent-list" class="carousel-track media-carousel" role="region" aria-label="Recently played audio" tabindex="0"></div>
+                </section>
+
+                <section id="listen-library-section" class="media-section" aria-labelledby="listen-library-title">
+                  <div class="section-head media-library-head">
+                    <div class="section-heading">
+                      <h2 id="listen-library-title">All audio</h2>
+                      <p id="listen-count" class="tabular"></p>
+                    </div>
+                  </div>
+                  <div class="media-toolbar" role="search" aria-label="Search and filter audio">
+                    <div class="field media-search-field">
+                      <label class="visually-hidden" for="listen-search">Search audio</label>
+                      <input id="listen-search" class="text-input" type="search" placeholder="Search title, artist, or album" autocomplete="off">
+                    </div>
+                    <div class="field media-select-field">
+                      <label class="visually-hidden" for="listen-filter">Filter audio</label>
+                      <select id="listen-filter" class="select-input">
+                        <option value="all">All audio</option>
+                        <option value="played">Played</option>
+                        <option value="unplayed">Not played</option>
+                      </select>
+                    </div>
+                    <div class="field media-select-field">
+                      <label class="visually-hidden" for="listen-sort">Sort audio</label>
+                      <select id="listen-sort" class="select-input">
+                        <option value="added">Recently added</option>
+                        <option value="title">Title A–Z</option>
+                        <option value="artist">Artist A–Z</option>
+                        <option value="duration">Longest first</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div id="listen-grid" class="media-grid media-grid-audio" aria-live="polite"></div>
+                  <div id="listen-no-results" class="media-empty" hidden>
+                    <span class="media-empty-mark" aria-hidden="true"></span>
+                    <h3 class="media-empty-title">No audio matches</h3>
+                    <p class="media-empty-copy">Try a different title, artist, or filter.</p>
+                    <button id="listen-clear-search" class="secondary-button media-empty-action" type="button">Clear search</button>
+                  </div>
+                </section>
+              </div>
+
+              <div id="listen-empty" hidden>
+                <div class="empty-state">
+                  <span class="empty-state-mark" aria-hidden="true"></span>
+                  <h2 class="type-section">No audio yet</h2>
+                  <p class="type-secondary">Downloaded and imported audio lands here.</p>
+                  <div class="empty-state-actions">
+                    <a class="primary-button" href="#library" data-view="library">Open Library</a>
+                    <a class="secondary-button" href="#download" data-view="download">Download audio</a>
+                  </div>
                 </div>
               </div>
+              <p id="listen-live" class="visually-hidden" role="status" aria-live="polite"></p>
             </section>
 
-            <section class="view-panel" id="watch-panel" data-view="watch" aria-labelledby="watch-title" hidden>
+            <section class="view-panel" id="watch-panel" data-composition="media" data-view="watch" aria-labelledby="watch-title" aria-busy="true" hidden>
               <header class="view-header">
                 <div class="view-heading">
                   <h1 id="watch-title" class="type-page">Watch</h1>
                 </div>
               </header>
-              <div class="empty-state">
-                <span class="empty-state-mark" aria-hidden="true"></span>
-                <h2 class="type-section">No videos yet</h2>
-                <p class="type-secondary">Downloaded videos land here.</p>
-                <div class="empty-state-actions">
-                  <a class="secondary-button" href="#download" data-view="download">Download a video</a>
-                  <a class="secondary-button" href="#library" data-view="library">Open Library</a>
+
+              <div id="watch-content" hidden>
+                <section id="watch-featured-section" class="media-section" aria-labelledby="watch-featured-heading" hidden>
+                  <h2 id="watch-featured-heading" class="visually-hidden">Featured video</h2>
+                  <div id="watch-featured" class="media-featured"></div>
+                </section>
+
+                <section id="watch-continue-section" class="media-section" aria-labelledby="watch-continue-title" hidden>
+                  <div class="section-head">
+                    <div class="section-heading">
+                      <h2 id="watch-continue-title">Continue watching</h2>
+                      <p>Resume from where you stopped.</p>
+                    </div>
+                    <div class="carousel-controls" role="group" aria-label="Continue watching scrolling">
+                      <button id="watch-continue-left" class="icon-button round-button carousel-button" type="button" aria-controls="watch-continue-list" aria-label="Scroll continue watching left" title="Scroll left">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6" /></svg>
+                      </button>
+                      <button id="watch-continue-right" class="icon-button round-button carousel-button" type="button" aria-controls="watch-continue-list" aria-label="Scroll continue watching right" title="Scroll right">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6" /></svg>
+                      </button>
+                    </div>
+                  </div>
+                  <div id="watch-continue-list" class="carousel-track media-carousel" role="region" aria-label="Continue watching" tabindex="0"></div>
+                </section>
+
+                <section id="watch-recent-section" class="media-section" aria-labelledby="watch-recent-title" hidden>
+                  <div class="section-head">
+                    <div class="section-heading">
+                      <h2 id="watch-recent-title">Recently watched</h2>
+                      <p>Videos you opened recently.</p>
+                    </div>
+                    <div class="carousel-controls" role="group" aria-label="Recently watched scrolling">
+                      <button id="watch-recent-left" class="icon-button round-button carousel-button" type="button" aria-controls="watch-recent-list" aria-label="Scroll recently watched left" title="Scroll left">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6" /></svg>
+                      </button>
+                      <button id="watch-recent-right" class="icon-button round-button carousel-button" type="button" aria-controls="watch-recent-list" aria-label="Scroll recently watched right" title="Scroll right">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6" /></svg>
+                      </button>
+                    </div>
+                  </div>
+                  <div id="watch-recent-list" class="carousel-track media-carousel" role="region" aria-label="Recently watched" tabindex="0"></div>
+                </section>
+
+                <section id="watch-library-section" class="media-section" aria-labelledby="watch-library-title">
+                  <div class="section-head media-library-head">
+                    <div class="section-heading">
+                      <h2 id="watch-library-title">All videos</h2>
+                      <p id="watch-count" class="tabular"></p>
+                    </div>
+                  </div>
+                  <div class="media-toolbar" role="search" aria-label="Search and filter videos">
+                    <div class="field media-search-field">
+                      <label class="visually-hidden" for="watch-search">Search videos</label>
+                      <input id="watch-search" class="text-input" type="search" placeholder="Search title, artist, or album" autocomplete="off">
+                    </div>
+                    <div class="field media-select-field">
+                      <label class="visually-hidden" for="watch-filter">Filter videos</label>
+                      <select id="watch-filter" class="select-input">
+                        <option value="all">All videos</option>
+                        <option value="continue">Continue watching</option>
+                        <option value="unwatched">Unwatched</option>
+                        <option value="finished">Finished</option>
+                      </select>
+                    </div>
+                    <div class="field media-select-field">
+                      <label class="visually-hidden" for="watch-sort">Sort videos</label>
+                      <select id="watch-sort" class="select-input">
+                        <option value="added">Recently added</option>
+                        <option value="title">Title A–Z</option>
+                        <option value="duration">Longest first</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div id="watch-grid" class="media-grid media-grid-video" aria-live="polite"></div>
+                  <div id="watch-no-results" class="media-empty" hidden>
+                    <span class="media-empty-mark" aria-hidden="true"></span>
+                    <h3 class="media-empty-title">No videos match</h3>
+                    <p class="media-empty-copy">Try a different title or filter.</p>
+                    <button id="watch-clear-search" class="secondary-button media-empty-action" type="button">Clear search</button>
+                  </div>
+                </section>
+              </div>
+
+              <div id="watch-player" class="watch-player" hidden>
+                <div class="watch-player-head">
+                  <button id="watch-player-back" class="secondary-button" type="button">
+                    <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6" /></svg>
+                    <span>Back to videos</span>
+                  </button>
+                  <div class="watch-player-meta">
+                    <h2 id="watch-player-title" class="type-section"></h2>
+                    <p id="watch-player-subtitle" class="type-secondary"></p>
+                  </div>
+                  <div class="watch-player-actions">
+                    <button id="watch-player-details" class="secondary-button" type="button" aria-label="Media details">Details</button>
+                    <button id="watch-player-theater" class="primary-button" type="button">Theater</button>
+                  </div>
+                </div>
+                <div class="watch-player-stage">
+                  <video id="watch-video" class="watch-video" controls playsinline preload="metadata"></video>
+                </div>
+                <p id="watch-player-hint" class="type-secondary watch-player-hint">Progress saves automatically on this device.</p>
+              </div>
+
+              <div id="watch-empty" hidden>
+                <div class="empty-state">
+                  <span class="empty-state-mark" aria-hidden="true"></span>
+                  <h2 class="type-section">No videos yet</h2>
+                  <p class="type-secondary">Downloaded videos land here.</p>
+                  <div class="empty-state-actions">
+                    <a class="primary-button" href="#library" data-view="library">Open Library</a>
+                    <a class="secondary-button" href="#download" data-view="download">Download a video</a>
+                  </div>
                 </div>
               </div>
+              <p id="watch-live" class="visually-hidden" role="status" aria-live="polite"></p>
             </section>
 
-            <section class="view-panel" id="play-panel" data-view="library" aria-labelledby="library-title" hidden>
+            <section class="view-panel" id="play-panel" data-composition="tool" data-view="library" aria-labelledby="library-title" aria-busy="true" hidden>
               <header class="view-header">
                 <div class="view-heading">
                   <h1 id="library-title" class="type-page">Library</h1>
                 </div>
               </header>
-              <div class="empty-state">
-                <span class="empty-state-mark" aria-hidden="true"></span>
-                <h2 class="type-section">Your library is empty</h2>
-                <p class="type-secondary">Download music or video to start your collection.</p>
-                <div class="empty-state-actions">
-                  <a class="primary-button" href="#download" data-view="download">Start a download</a>
-                  <a class="secondary-button" href="#discover" data-view="discover">Explore Discover</a>
+
+              <input id="library-file-input" type="file" accept="audio/*,video/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus,.mp4,.m4v,.mov,.webm" multiple hidden>
+
+              <div id="library-layout" class="library-layout" hidden>
+                <aside id="playlist-browser" class="playlist-browser" aria-labelledby="playlist-browser-title">
+                  <div class="playlist-browser-head">
+                    <h2 id="playlist-browser-title" class="type-section">Playlists</h2>
+                    <button id="playlist-new-toggle" class="secondary-button playlist-new-toggle" type="button" aria-expanded="false" aria-controls="playlist-new-form">New</button>
+                  </div>
+                  <form id="playlist-new-form" class="playlist-inline-form" hidden>
+                    <label class="field-label" for="playlist-new-name">Playlist name</label>
+                    <input id="playlist-new-name" class="text-input" type="text" maxlength="160" placeholder="Evening mix" autocomplete="off">
+                    <div class="playlist-inline-actions">
+                      <button class="primary-button" type="submit">Create</button>
+                      <button id="playlist-new-cancel" class="secondary-button" type="button">Cancel</button>
+                    </div>
+                  </form>
+                  <ul id="playlist-list" class="playlist-list" aria-label="Playlists"></ul>
+                </aside>
+
+                <section id="library-content" class="library-content" aria-labelledby="library-scope-title">
+                  <div class="library-content-head">
+                    <div class="library-scope">
+                      <h2 id="library-scope-title" class="type-section">All media</h2>
+                      <p id="library-scope-meta" class="type-secondary tabular"></p>
+                    </div>
+                    <div class="library-head-actions">
+                      <button id="library-import-button" class="primary-button" type="button">Import media</button>
+                      <div id="playlist-current-actions" class="playlist-current-actions" hidden>
+                        <button id="playlist-play" class="secondary-button" type="button">Play all</button>
+                        <button id="playlist-details-toggle" class="secondary-button" type="button">Details</button>
+                        <button id="playlist-rename-toggle" class="secondary-button" type="button" aria-expanded="false" aria-controls="playlist-rename-form">Rename</button>
+                        <button id="playlist-pin-toggle" class="secondary-button" type="button" aria-pressed="false">Pin</button>
+                        <button id="playlist-delete-toggle" class="danger-button" type="button" aria-expanded="false" aria-controls="playlist-delete-confirm">Delete</button>
+                      </div>
+                    </div>
+                    <button id="library-browser-toggle" class="secondary-button library-browser-toggle" type="button" aria-expanded="false" aria-controls="playlist-browser">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10" /></svg>
+                      <span class="library-browser-toggle-label">Playlists</span>
+                      <span id="library-browser-scope" class="library-browser-scope">All media</span>
+                    </button>
+                  </div>
+
+                  <form id="playlist-rename-form" class="playlist-inline-form library-inline-form" hidden>
+                    <label class="field-label" for="playlist-rename-name">Playlist name</label>
+                    <input id="playlist-rename-name" class="text-input" type="text" maxlength="160" autocomplete="off">
+                    <div class="playlist-inline-actions">
+                      <button class="primary-button" type="submit">Save</button>
+                      <button id="playlist-rename-cancel" class="secondary-button" type="button">Cancel</button>
+                    </div>
+                  </form>
+
+                  <div id="playlist-delete-confirm" class="playlist-delete-confirm" role="group" aria-label="Confirm delete playlist" hidden>
+                    <p id="playlist-delete-copy" class="type-secondary"></p>
+                    <div class="playlist-inline-actions">
+                      <button id="playlist-delete-confirm-button" class="danger-button" type="button">Delete playlist</button>
+                      <button id="playlist-delete-cancel" class="secondary-button" type="button">Keep playlist</button>
+                    </div>
+                  </div>
+
+                  <div class="media-toolbar library-controls" role="search" aria-label="Search and filter library">
+                    <div class="field media-search-field">
+                      <label class="visually-hidden" for="library-search">Search library</label>
+                      <input id="library-search" class="text-input" type="search" placeholder="Search title, artist, or album" autocomplete="off">
+                    </div>
+                    <div class="field media-select-field">
+                      <label class="visually-hidden" for="library-filter">Filter by media type</label>
+                      <select id="library-filter" class="select-input">
+                        <option value="all">All media</option>
+                        <option value="audio">Audio</option>
+                        <option value="video">Video</option>
+                      </select>
+                    </div>
+                    <div class="field media-select-field">
+                      <label class="visually-hidden" for="library-sort">Sort media</label>
+                      <select id="library-sort" class="select-input">
+                        <option value="added">Recently added</option>
+                        <option value="title">Title A–Z</option>
+                        <option value="artist">Artist A–Z</option>
+                        <option value="duration">Longest first</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <ol id="media-list" class="media-list" aria-label="Media"></ol>
+
+                  <div id="library-empty-playlist" class="media-empty" hidden>
+                    <span class="media-empty-mark" aria-hidden="true"></span>
+                    <h3 class="media-empty-title">This playlist is empty</h3>
+                    <p class="media-empty-copy">Add tracks from your library using the row actions menu.</p>
+                    <button id="library-empty-playlist-action" class="secondary-button media-empty-action" type="button">Browse all media</button>
+                  </div>
+
+                  <div id="library-no-results" class="media-empty" hidden>
+                    <span class="media-empty-mark" aria-hidden="true"></span>
+                    <h3 class="media-empty-title">No media matches</h3>
+                    <p class="media-empty-copy">Try a different title, artist, or filter.</p>
+                    <button id="library-clear-search" class="secondary-button media-empty-action" type="button">Clear search</button>
+                  </div>
+                </section>
+              </div>
+
+              <div id="library-empty" hidden>
+                <div class="empty-state">
+                  <span class="empty-state-mark" aria-hidden="true"></span>
+                  <h2 class="type-section">Your library is empty</h2>
+                  <p class="type-secondary">Import audio or video from this device, or download something new.</p>
+                  <div class="empty-state-actions">
+                    <button id="library-empty-import" class="primary-button" type="button">Import files</button>
+                    <a class="secondary-button" href="#download" data-view="download">Start a download</a>
+                    <a class="empty-state-link" href="#discover" data-view="discover">Explore Discover</a>
+                  </div>
                 </div>
               </div>
+              <p id="library-live" class="visually-hidden" role="status" aria-live="polite"></p>
             </section>
 
-            <section class="view-panel" id="download-panel" data-view="download" aria-labelledby="download-title" hidden>
+            <section class="view-panel" id="download-panel" data-composition="tool" data-view="download" aria-labelledby="download-title" aria-busy="true" hidden>
               <header class="view-header">
                 <div class="view-heading">
                   <h1 id="download-title" class="type-page">Download</h1>
                 </div>
               </header>
-              <div class="empty-state">
-                <span class="empty-state-mark" aria-hidden="true"></span>
-                <h2 class="type-section">Download queue is empty</h2>
-                <p class="type-secondary">Find something to download from Discover, or open Library to add files you already have.</p>
-                <div class="empty-state-actions">
-                  <a class="primary-button" href="#discover" data-view="discover">Explore Discover</a>
-                  <a class="secondary-button" href="#library" data-view="library">Open Library</a>
-                </div>
+
+              <div class="download-workspace">
+                <form id="download-form" class="download-form" novalidate>
+                  <fieldset class="download-source-fieldset">
+                    <legend class="visually-hidden">Download source</legend>
+                    <div class="segmented-control download-source-switch" role="radiogroup" aria-label="Download source">
+                      <label class="segmented-option">
+                        <input type="radio" name="download-source" value="link" checked>
+                        <span>Enter a link or search</span>
+                      </label>
+                      <label class="segmented-option">
+                        <input type="radio" name="download-source" value="search">
+                        <span>Browse YouTube</span>
+                      </label>
+                    </div>
+                  </fieldset>
+
+                  <div id="download-pi-summary" class="download-pi-summary" hidden>
+                    <span class="download-pi-summary-label">Pi</span>
+                    <span id="download-pi-summary-address" class="download-pi-summary-address"></span>
+                    <button id="download-pi-change" class="empty-state-link download-pi-change" type="button">Change</button>
+                  </div>
+
+                  <div class="field download-pi-field">
+                    <label class="field-label" for="download-pi-address">Pi address</label>
+                    <div class="download-pi-row">
+                      <input id="download-pi-address" class="text-input" type="url" inputmode="url" placeholder="https://your-pi.tailnet.ts.net" autocomplete="off" spellcheck="false">
+                      <button id="download-pi-test" class="secondary-button" type="button">Test connection</button>
+                    </div>
+                  </div>
+                  <p id="download-pi-status" class="field-hint download-pi-status" role="status" aria-live="polite">Downloads need Tailscale connected on the Pi and this device.</p>
+
+                  <div id="download-engine-note" class="download-engine-note" hidden>
+                    <p class="field-label">Download engine</p>
+                    <p id="download-engine-status" class="field-hint" role="status" aria-live="polite">Downloads run on this device. The engine installs automatically the first time you download.</p>
+                  </div>
+
+                  <div class="field">
+                    <label class="field-label" for="download-query" id="download-query-label">YouTube link</label>
+                    <input id="download-query" class="text-input" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off" spellcheck="false">
+                    <p id="download-query-hint" class="field-hint">Paste an HTTPS YouTube link.</p>
+                  </div>
+
+                  <div class="download-options">
+                    <div class="field">
+                      <label class="field-label" for="download-format">Format</label>
+                      <select id="download-format" class="select-input">
+                        <option value="audio">Audio · M4A</option>
+                        <option value="video">Video · MP4</option>
+                      </select>
+                      <p id="download-format-hint" class="field-hint">Audio downloads keep the source format where your browser supports it.</p>
+                    </div>
+                    <div class="field download-quality-field">
+                      <div class="download-quality-head">
+                        <label class="field-label" for="download-quality">Maximum resolution</label>
+                        <output id="download-quality-value" class="download-quality-value tabular" for="download-quality">720p</output>
+                      </div>
+                      <input id="download-quality" class="download-quality-range" type="range" min="0" max="6" step="1" value="3" aria-describedby="download-quality-hint">
+                      <div class="download-quality-ticks type-caption tabular" aria-hidden="true">
+                        <span>240p</span><span>360p</span><span>480p</span><span>720p</span><span>1080p</span><span>1440p</span><span>4K</span>
+                      </div>
+                      <p id="download-quality-hint" class="field-hint">Video downloads stay at or below this height. Audio ignores it.</p>
+                    </div>
+                  </div>
+
+                  <div class="download-form-actions">
+                    <button id="download-submit" class="primary-button" type="submit">Download</button>
+                  </div>
+                </form>
+
+                <section id="download-selected" class="download-selected" aria-label="Selected video" hidden>
+                  <div class="download-selected-copy">
+                    <h2 class="download-selected-title"></h2>
+                    <p class="download-selected-meta type-secondary"></p>
+                  </div>
+                  <div class="download-selected-actions">
+                    <button id="download-start-selected" class="primary-button" type="button">Download selected</button>
+                    <button id="download-clear-selected" class="secondary-button" type="button">Clear</button>
+                  </div>
+                </section>
+
+                <section id="download-results-section" class="download-results-section" aria-labelledby="download-results-title" hidden>
+                  <div class="download-results-head">
+                    <h2 id="download-results-title" class="type-section">YouTube results</h2>
+                    <p id="download-results-status" class="type-secondary" role="status"></p>
+                  </div>
+                  <ul id="download-results" class="download-results" aria-label="YouTube search results"></ul>
+                </section>
+
+                <section id="download-transfer" class="download-transfer" aria-labelledby="download-transfer-title" hidden>
+                  <div class="download-transfer-head">
+                    <h2 id="download-transfer-title" class="type-section">Transfer</h2>
+                    <span id="download-stage" class="download-stage type-caption">Preparing</span>
+                  </div>
+                  <p id="download-current-name" class="download-current-name type-secondary"></p>
+                  <progress id="download-progress" class="download-progress" max="100" value="0" aria-label="Download progress">0%</progress>
+                  <div class="download-progress-meta">
+                    <strong id="download-progress-label" class="download-progress-label tabular">0%</strong>
+                    <span id="download-progress-bytes" class="download-progress-bytes type-caption tabular"></span>
+                    <button id="download-cancel" class="secondary-button download-cancel" type="button" hidden>Cancel</button>
+                  </div>
+                  <dl class="download-details" aria-label="Transfer details">
+                    <div><dt>Stage</dt><dd id="download-detail-stage" class="tabular">Preparing</dd></div>
+                    <div><dt>Progress</dt><dd id="download-detail-progress" class="tabular">0%</dd></div>
+                    <div><dt>Speed</dt><dd id="download-detail-speed" class="tabular">—</dd></div>
+                    <div><dt>Time left</dt><dd id="download-detail-eta" class="tabular">—</dd></div>
+                    <div><dt>Size</dt><dd id="download-detail-size" class="tabular">—</dd></div>
+                    <div><dt>File</dt><dd id="download-detail-file">—</dd></div>
+                  </dl>
+                </section>
+
+                <p id="download-status" class="download-status type-secondary" role="status" hidden></p>
+                <p id="download-live" class="visually-hidden" role="status" aria-live="polite"></p>
               </div>
             </section>
 
-            <section class="view-panel" id="edit-panel" data-view="edit" aria-labelledby="edit-title" hidden>
+            <section class="view-panel" id="edit-panel" data-composition="tool" data-view="edit" aria-labelledby="edit-title" aria-busy="true" hidden>
               <header class="view-header">
                 <div class="view-heading">
                   <h1 id="edit-title" class="type-page">Edit</h1>
                 </div>
               </header>
-              <div class="empty-state">
+
+              <div id="edit-empty" class="empty-state" hidden>
                 <span class="empty-state-mark" aria-hidden="true"></span>
-                <h2 class="type-section">Nothing selected</h2>
-                <p class="type-secondary">Choose a track or video to edit its title, artist, and artwork.</p>
+                <h2 class="type-section">No files to edit</h2>
+                <p class="type-secondary">Import music or video to start fixing tags.</p>
                 <div class="empty-state-actions">
-                  <a class="secondary-button" href="#library" data-view="library">Open Library</a>
+                  <a class="primary-button" href="#library" data-view="library">Open Library</a>
+                  <a class="secondary-button" href="#download" data-view="download">Start a download</a>
                 </div>
               </div>
+
+              <div id="edit-workspace" class="edit-workspace" hidden>
+                <div class="edit-toolbar" role="toolbar" aria-label="Track editing actions">
+                  <label class="edit-select-all">
+                    <input id="edit-select-all" type="checkbox">
+                    <span>Select all</span>
+                  </label>
+                  <span id="edit-selection-count" class="edit-selection-count type-secondary tabular" role="status">0 selected</span>
+                  <button id="edit-smart-fill" class="primary-button edit-smart-fill" type="button" disabled>Smart Fill</button>
+                </div>
+
+                <section id="edit-batch-card" class="edit-batch-card" aria-labelledby="edit-batch-title">
+                  <div class="edit-batch-head">
+                    <h2 id="edit-batch-title" class="type-section">Batch metadata</h2>
+                    <p id="edit-batch-hint" class="type-secondary">Blank fields stay unchanged. Applies to selected tracks.</p>
+                  </div>
+
+                  <form id="edit-batch-form" class="edit-batch-form" novalidate>
+                    <div class="edit-batch-grid">
+                      <div class="field">
+                        <label class="field-label" for="edit-batch-artist">Artist</label>
+                        <input id="edit-batch-artist" class="text-input" type="text" maxlength="200" autocomplete="off">
+                      </div>
+                      <div class="field">
+                        <label class="field-label" for="edit-batch-album">Album</label>
+                        <input id="edit-batch-album" class="text-input" type="text" maxlength="200" autocomplete="off">
+                      </div>
+                      <div class="field">
+                        <label class="field-label" for="edit-batch-album-artist">Album artist</label>
+                        <input id="edit-batch-album-artist" class="text-input" type="text" maxlength="200" autocomplete="off">
+                      </div>
+                      <div class="field">
+                        <label class="field-label" for="edit-batch-genre">Genre</label>
+                        <input id="edit-batch-genre" class="text-input" type="text" maxlength="120" autocomplete="off">
+                      </div>
+                      <div class="field">
+                        <label class="field-label" for="edit-batch-year">Year</label>
+                        <input id="edit-batch-year" class="text-input" type="number" min="1000" max="2999" inputmode="numeric" autocomplete="off">
+                      </div>
+                      <div class="field">
+                        <label class="field-label" for="edit-batch-track-number">Track number</label>
+                        <input id="edit-batch-track-number" class="text-input" type="number" min="1" max="999" inputmode="numeric" autocomplete="off">
+                      </div>
+                      <div class="field">
+                        <label class="field-label" for="edit-batch-case">Capitalization</label>
+                        <select id="edit-batch-case" class="select-input">
+                          <option value="keep">Keep as written</option>
+                          <option value="title">Title Case</option>
+                          <option value="lower">lowercase</option>
+                          <option value="upper">UPPERCASE</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="edit-batch-actions">
+                      <button id="edit-batch-apply" class="secondary-button" type="submit" disabled>Apply to selected</button>
+                    </div>
+                  </form>
+
+                  <form id="edit-mask-form" class="edit-mask-form" novalidate>
+                    <div class="edit-mask-row">
+                      <div class="field edit-mask-field">
+                        <label class="field-label" for="edit-mask-input">Filename mask</label>
+                        <input id="edit-mask-input" class="text-input" type="text" maxlength="180" value="{artist} - {title}" spellcheck="false" autocomplete="off" aria-describedby="edit-mask-hint">
+                      </div>
+                      <div class="field edit-mask-direction-field">
+                        <label class="field-label" for="edit-mask-direction">Direction</label>
+                        <select id="edit-mask-direction" class="select-input">
+                          <option value="tags-to-filename">Tags → Filename</option>
+                          <option value="filename-to-tags">Filename → Tags</option>
+                        </select>
+                      </div>
+                    </div>
+                    <p id="edit-mask-hint" class="field-hint">Tokens: {artist}, {title}, {album}, {albumartist}, {genre}, {year}, {track}</p>
+                    <div class="edit-mask-actions">
+                      <button id="edit-mask-apply" class="secondary-button" type="submit" disabled>Convert selected</button>
+                    </div>
+                  </form>
+                </section>
+
+                <div class="edit-list-head">
+                  <h2 class="type-section">Tracks</h2>
+                  <span id="edit-list-count" class="type-secondary tabular"></span>
+                </div>
+                <div class="edit-column-headings" aria-hidden="true">
+                  <span></span>
+                  <span>Title</span>
+                  <span>Artist</span>
+                  <span>Album</span>
+                  <span>Status</span>
+                  <span></span>
+                </div>
+                <ol id="edit-track-list" class="edit-track-list" aria-label="Tracks"></ol>
+              </div>
+
+              <p id="edit-live" class="visually-hidden" role="status" aria-live="polite"></p>
             </section>
 
-            <section class="view-panel" id="stats-panel" data-view="stats" aria-labelledby="stats-title" hidden>
+            <section class="view-panel" id="stats-panel" data-composition="tool" data-view="stats" aria-labelledby="stats-title" hidden>
               <header class="view-header">
                 <div class="view-heading">
                   <h1 id="stats-title" class="type-page">Stats</h1>
                 </div>
               </header>
-              <div class="empty-state">
-                <span class="empty-state-mark" aria-hidden="true"></span>
-                <h2 class="type-section">No listening history yet</h2>
-                <p class="type-secondary">Play something and your listening stats and charts will build here.</p>
-                <div class="empty-state-actions">
-                  <a class="secondary-button" href="#library" data-view="library">Open Library</a>
-                  <a class="secondary-button" href="#discover" data-view="discover">Explore Discover</a>
+              <div id="stats-workspace" class="stats-workspace">
+                <div class="stats-toolbar">
+                  <div class="segmented-control stats-range" role="radiogroup" aria-label="Stats time range">
+                    <label class="segmented-option">
+                      <input type="radio" name="stats-range" value="all" data-stats-range checked>
+                      <span>All time</span>
+                    </label>
+                    <label class="segmented-option">
+                      <input type="radio" name="stats-range" value="30d" data-stats-range>
+                      <span>30 days</span>
+                    </label>
+                    <label class="segmented-option">
+                      <input type="radio" name="stats-range" value="7d" data-stats-range>
+                      <span>7 days</span>
+                    </label>
+                  </div>
+                  <button id="stats-reset" class="empty-state-link stats-reset" type="button">Reset statistics</button>
                 </div>
+
+                <div id="stats-reset-confirm" class="stats-reset-confirm" role="group" aria-labelledby="stats-reset-confirm-title" hidden>
+                  <div class="stats-reset-copy">
+                    <h2 id="stats-reset-confirm-title" class="type-card-title">Reset statistics?</h2>
+                    <p class="type-secondary">Clears listening history and activity counts on this device. Your media and playlists are kept.</p>
+                  </div>
+                  <div class="stats-reset-actions">
+                    <button id="stats-reset-cancel" class="secondary-button" type="button">Cancel</button>
+                    <button id="stats-reset-confirm-button" class="danger-button" type="button">Reset statistics</button>
+                  </div>
+                </div>
+
+                <section class="stats-kpi-strip" aria-label="Library overview">
+                  <div class="stats-kpi">
+                    <p class="stats-kpi-label">Tracks</p>
+                    <p id="stats-kpi-tracks" class="stats-kpi-value tabular">0</p>
+                  </div>
+                  <div class="stats-kpi">
+                    <p class="stats-kpi-label">Videos</p>
+                    <p id="stats-kpi-videos" class="stats-kpi-value tabular">0</p>
+                  </div>
+                  <div class="stats-kpi">
+                    <p class="stats-kpi-label">Listening time</p>
+                    <p id="stats-kpi-time" class="stats-kpi-value tabular">0m</p>
+                    <p id="stats-kpi-time-meta" class="stats-kpi-meta">All time</p>
+                  </div>
+                  <div class="stats-kpi">
+                    <p class="stats-kpi-label">Library storage</p>
+                    <p id="stats-kpi-storage" class="stats-kpi-value tabular">0 B</p>
+                    <p id="stats-kpi-storage-meta" class="stats-kpi-meta">0 files</p>
+                  </div>
+                </section>
+
+                <section class="stats-section" aria-labelledby="stats-chart-title">
+                  <div class="stats-section-head">
+                    <h2 id="stats-chart-title" class="type-section">Listening activity</h2>
+                    <p id="stats-chart-summary" class="stats-section-meta type-secondary tabular"></p>
+                  </div>
+                  <div class="stats-chart-frame">
+                    <div id="stats-chart" class="stats-chart" role="img" aria-label="Listening activity chart"></div>
+                    <p id="stats-chart-empty" class="stats-empty stats-chart-empty" hidden>No plays in this range yet. Play something to build your activity chart.</p>
+                    <a id="stats-chart-action" class="empty-state-link stats-chart-action" href="#library" data-view="library" hidden>Open Library</a>
+                  </div>
+                </section>
+
+                <section class="stats-highlights" aria-label="Highlights">
+                  <div class="stats-highlight">
+                    <p class="stats-kpi-label">Top artist</p>
+                    <p id="stats-highlight-artist" class="stats-highlight-value">—</p>
+                  </div>
+                  <div class="stats-highlight">
+                    <p class="stats-kpi-label">Top genre</p>
+                    <p id="stats-highlight-genre" class="stats-highlight-value">—</p>
+                  </div>
+                  <div class="stats-highlight">
+                    <p class="stats-kpi-label">Active days</p>
+                    <p id="stats-highlight-days" class="stats-highlight-value tabular">0</p>
+                  </div>
+                </section>
+
+                <section class="stats-list-section" aria-label="Rankings">
+                  <div class="stats-lists">
+                    <section class="stats-list" aria-labelledby="stats-most-played-title">
+                      <h2 id="stats-most-played-title" class="stats-list-title">Most played</h2>
+                      <ol id="stats-most-played" class="stats-ranked-list tabular"></ol>
+                      <p id="stats-most-played-empty" class="stats-empty" hidden>No plays in this range.</p>
+                    </section>
+                    <section class="stats-list" aria-labelledby="stats-top-artists-title">
+                      <h2 id="stats-top-artists-title" class="stats-list-title">Top artists</h2>
+                      <ol id="stats-top-artists" class="stats-ranked-list tabular"></ol>
+                      <p id="stats-top-artists-empty" class="stats-empty" hidden>No artists played yet.</p>
+                    </section>
+                    <section class="stats-list" aria-labelledby="stats-common-genres-title">
+                      <h2 id="stats-common-genres-title" class="stats-list-title">Common genres</h2>
+                      <ol id="stats-common-genres" class="stats-ranked-list tabular"></ol>
+                      <p id="stats-common-genres-empty" class="stats-empty" hidden>Add genre tags in Edit to see them here.</p>
+                    </section>
+                    <section class="stats-list" aria-labelledby="stats-favorite-albums-title">
+                      <h2 id="stats-favorite-albums-title" class="stats-list-title">Favorite albums</h2>
+                      <ol id="stats-favorite-albums" class="stats-ranked-list tabular"></ol>
+                      <p id="stats-favorite-albums-empty" class="stats-empty" hidden>Play albums from your library to rank them.</p>
+                    </section>
+                    <section class="stats-list" aria-labelledby="stats-recently-added-title">
+                      <h2 id="stats-recently-added-title" class="stats-list-title">Recently added</h2>
+                      <ol id="stats-recently-added" class="stats-ranked-list tabular"></ol>
+                      <p id="stats-recently-added-empty" class="stats-empty" hidden>Import or download media to see it here.</p>
+                    </section>
+                  </div>
+                </section>
+
+                <section class="stats-activity-grid" aria-label="Activity and errors">
+                  <div class="stats-activity-block">
+                    <h2 class="type-section">Puffin activity</h2>
+                    <dl class="stats-activity-counts">
+                      <div class="stats-activity-count">
+                        <dt>Plays</dt>
+                        <dd id="stats-activity-plays" class="tabular">0</dd>
+                      </div>
+                      <div class="stats-activity-count">
+                        <dt>Unique tracks</dt>
+                        <dd id="stats-activity-tracks" class="tabular">0</dd>
+                      </div>
+                      <div class="stats-activity-count">
+                        <dt>Playlists</dt>
+                        <dd id="stats-activity-playlists" class="tabular">0</dd>
+                      </div>
+                      <div class="stats-activity-count">
+                        <dt>Media files</dt>
+                        <dd id="stats-activity-files" class="tabular">0</dd>
+                      </div>
+                    </dl>
+                  </div>
+                  <div class="stats-activity-block">
+                    <h2 class="type-section">Recent errors</h2>
+                    <ul id="stats-errors-list" class="stats-errors-list"></ul>
+                  </div>
+                </section>
+
+                <p class="stats-footnote type-caption">Statistics are calculated on this device from your local library and play history. Nothing here is uploaded.</p>
               </div>
+              <p id="stats-live" class="visually-hidden" role="status" aria-live="polite"></p>
             </section>
 
-            <section class="view-panel" id="settings-panel" data-view="settings" aria-labelledby="settings-title" hidden>
+            <section class="view-panel" id="settings-panel" data-composition="tool" data-view="settings" aria-labelledby="settings-title" hidden>
               <header class="view-header">
                 <div class="view-heading">
                   <h1 id="settings-title" class="type-page">Settings</h1>
                 </div>
               </header>
-              <div class="empty-state">
-                <span class="empty-state-mark" aria-hidden="true"></span>
-                <h2 class="type-section">Appearance, playback, and storage</h2>
-                <p class="type-secondary">Settings panels arrive in a future phase.</p>
-                <div class="empty-state-actions">
-                  <a class="secondary-button" href="#discover" data-view="discover">Back to Discover</a>
-                </div>
+              <div class="settings-landing">
+                <p class="type-secondary">Theme, accent, density, playback, storage, downloads, and privacy live in one place.</p>
+                <button id="settings-reopen" class="primary-button" type="button">Open settings</button>
               </div>
             </section>
           </main>
 
           <p id="shell-status" class="visually-hidden" role="status" aria-live="polite"></p>
           <p id="appearance-status" class="visually-hidden" role="status" aria-live="polite"></p>
+          <p id="desktop-live" class="visually-hidden" role="status" aria-live="polite"></p>
         </div>
       </div>
 
@@ -572,6 +1246,8 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
               </button>
             </div>
+            <button id="player-more" class="player-speed player-more-button" type="button" aria-expanded="false" aria-controls="player-more-menu" hidden>More</button>
+            <div id="player-more-menu" class="player-more-menu" role="group" aria-label="More player controls" hidden></div>
             <div class="player-volume">
               <button id="player-mute" class="icon-button round-button player-icon" type="button" data-player-action="mute" aria-pressed="false" aria-label="Mute" title="Mute">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9v6h4l5 4V5L9 9H5Z" /><path d="M17 9.5a3.5 3.5 0 0 1 0 5" /><path class="player-mute-slash" d="m16 10 4 4m0-4-4 4" /></svg>
@@ -638,11 +1314,29 @@
                     </select>
                   </label>
                 </div>
-                <div id="equalizer-bands" class="equalizer-bands"></div>
-                <div class="equalizer-preamp">
-                  <label for="equalizer-preamp">Preamp</label>
-                  <input id="equalizer-preamp" class="player-range" type="range" min="-12" max="6" step="1" value="0">
-                  <output id="equalizer-preamp-value" for="equalizer-preamp">0 dB</output>
+                <div class="equalizer-rack">
+                  <div id="equalizer-bands" class="equalizer-bands" role="group" aria-label="Frequency bands"></div>
+                  <p id="equalizer-scroll-hint" class="equalizer-scroll-hint type-caption">Scroll sideways to reach every band.</p>
+                </div>
+                <div class="equalizer-preamp-block">
+                  <div class="equalizer-preamp">
+                    <label for="equalizer-preamp">Preamp</label>
+                    <input id="equalizer-preamp" class="player-range" type="range" min="-12" max="6" step="1" value="0" aria-describedby="equalizer-headroom-hint equalizer-preamp-guide">
+                    <output id="equalizer-preamp-value" for="equalizer-preamp">0 dB</output>
+                  </div>
+                  <p id="equalizer-headroom-hint" class="equalizer-hint field-hint">Lower the preamp below 0 dB to leave headroom when bands boost.</p>
+                  <p id="equalizer-preamp-guide" class="equalizer-guide type-caption" data-tone="ok">Peak output 0 dB.</p>
+                </div>
+                <div class="equalizer-preset-manager">
+                  <div class="field equalizer-preset-name-field">
+                    <label class="field-label" for="equalizer-preset-name">Custom preset name</label>
+                    <input id="equalizer-preset-name" class="text-input" type="text" maxlength="32" autocomplete="off" placeholder="e.g. Late night">
+                  </div>
+                  <div class="equalizer-preset-actions">
+                    <button id="equalizer-preset-save" class="secondary-button" type="button">Save preset</button>
+                    <button id="equalizer-preset-delete" class="danger-button" type="button" disabled>Delete preset</button>
+                  </div>
+                  <p id="equalizer-preset-status" class="equalizer-preset-status type-secondary" role="status" aria-live="polite" data-tone=""></p>
                 </div>
               </form>
             </section>
@@ -707,6 +1401,428 @@
             <h3 id="discover-artist-tracks-title" class="artist-dialog-section-title">Popular tracks</h3>
             <ol id="discover-artist-tracks" class="artist-track-list"></ol>
           </section>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="smart-fill-preview" class="smart-fill-dialog" aria-modal="true" aria-labelledby="smart-fill-title" aria-describedby="smart-fill-summary">
+      <div class="smart-fill-shell">
+        <header class="smart-fill-head">
+          <div class="smart-fill-heading">
+            <h2 id="smart-fill-title" class="smart-fill-title">Review Smart Fill matches</h2>
+            <p id="smart-fill-summary" class="type-secondary">Compare current tags with catalog matches before saving.</p>
+          </div>
+          <button id="smart-fill-close" class="icon-button round-button smart-fill-close" type="button" aria-label="Close Smart Fill preview" title="Close Smart Fill preview">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </header>
+        <p id="smart-fill-status" class="smart-fill-status type-secondary" role="status" aria-live="polite" hidden></p>
+        <div id="smart-fill-diff" class="smart-fill-diff"></div>
+        <footer class="smart-fill-footer">
+          <button id="smart-fill-cancel" class="secondary-button" type="button">No, cancel</button>
+          <button id="smart-fill-apply" class="primary-button" type="button">Review selected recordings</button>
+        </footer>
+      </div>
+    </dialog>
+
+    <dialog id="video-theater" class="video-theater" aria-modal="true" aria-labelledby="video-theater-title" tabindex="-1">
+      <div id="video-theater-shell" class="video-theater-shell" data-controls-visible="true" data-playing="false">
+        <header class="video-theater-head">
+          <div class="video-theater-heading">
+            <h2 id="video-theater-title" class="video-theater-title"></h2>
+            <p id="video-theater-meta" class="video-theater-meta tabular"></p>
+          </div>
+          <button id="video-theater-close" class="video-theater-icon-button" type="button" aria-label="Exit theater" title="Exit theater (Esc)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </header>
+        <div id="video-theater-stage" class="video-theater-stage" tabindex="-1">
+          <button id="video-theater-center-play" class="video-theater-center-play" type="button" aria-label="Play" title="Play (Space)">
+            <svg class="theater-icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7Z"/></svg>
+            <svg class="theater-icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>
+          </button>
+          <div id="video-subtitle-overlay" class="video-subtitle-overlay" aria-hidden="true" hidden>
+            <p id="video-subtitle-text" class="video-subtitle-text"></p>
+          </div>
+        </div>
+        <footer class="video-theater-controls">
+          <div class="video-theater-progress">
+            <span id="video-theater-current" class="video-theater-time tabular">0:00</span>
+            <input id="video-theater-seek" class="video-theater-range video-theater-seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Seek video">
+            <span id="video-theater-duration" class="video-theater-time tabular">0:00</span>
+          </div>
+          <div class="video-theater-control-row">
+            <div class="video-theater-control-group">
+              <button id="video-theater-play" class="video-theater-icon-button" type="button" aria-label="Play" title="Play (Space)">
+                <svg class="theater-icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7Z"/></svg>
+                <svg class="theater-icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>
+              </button>
+              <button id="video-theater-mute" class="video-theater-icon-button" type="button" aria-label="Mute" title="Mute (M)" aria-pressed="false">
+                <svg class="theater-icon-volume" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16 9.5a4 4 0 0 1 0 5M18.5 7a7.5 7.5 0 0 1 0 10"/></svg>
+                <svg class="theater-icon-muted" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="m16 9 5 6M21 9l-5 6"/></svg>
+              </button>
+              <input id="video-theater-volume" class="video-theater-range video-theater-volume" type="range" min="0" max="100" step="1" value="100" aria-label="Volume">
+            </div>
+            <div class="video-theater-control-group">
+              <button id="video-theater-speed" class="video-theater-chip tabular" type="button" aria-label="Playback speed 1×" title="Playback speed">1×</button>
+              <button id="video-theater-cc" class="video-theater-chip" type="button" aria-pressed="false" aria-label="Subtitles unavailable" title="No subtitles available" disabled>CC</button>
+              <button id="video-theater-fullscreen" class="video-theater-icon-button" type="button" aria-label="Enter fullscreen" title="Fullscreen (F)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+              </button>
+            </div>
+          </div>
+        </footer>
+        <p id="video-theater-status" class="visually-hidden" role="status" aria-live="polite"></p>
+      </div>
+    </dialog>
+
+    <dialog id="playlist-dialog" class="utility-dialog playlist-dialog" aria-modal="true" aria-labelledby="playlist-dialog-title" aria-describedby="playlist-dialog-subtitle" tabindex="-1">
+      <div class="utility-dialog-shell">
+        <header class="utility-dialog-head">
+          <div class="utility-dialog-heading">
+            <p class="utility-dialog-kicker type-caption">Playlist</p>
+            <h2 id="playlist-dialog-title" class="utility-dialog-title">Playlist details</h2>
+            <p id="playlist-dialog-subtitle" class="utility-dialog-subtitle type-secondary"></p>
+          </div>
+          <button id="playlist-dialog-close" class="icon-button round-button utility-dialog-close" type="button" aria-label="Close playlist details" title="Close playlist details">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </header>
+        <div class="utility-dialog-body">
+          <p id="playlist-dialog-status" class="utility-dialog-status type-secondary" role="status" aria-live="polite" hidden></p>
+          <div class="playlist-dialog-form">
+            <div class="field">
+              <label class="field-label" for="playlist-dialog-name">Name</label>
+              <input id="playlist-dialog-name" class="text-input" type="text" maxlength="80" autocomplete="off">
+            </div>
+            <label class="playlist-dialog-pin" for="playlist-dialog-pin">
+              <input id="playlist-dialog-pin" type="checkbox">
+              <span>Pin playlist to sidebar</span>
+            </label>
+          </div>
+          <section class="utility-dialog-section" aria-labelledby="playlist-dialog-tracks-title">
+            <h3 id="playlist-dialog-tracks-title" class="utility-dialog-section-title">Tracks</h3>
+            <p id="playlist-dialog-empty" class="utility-dialog-empty type-secondary" hidden>This playlist has no tracks yet.</p>
+            <ol id="playlist-dialog-tracks" class="utility-dialog-list playlist-dialog-tracks"></ol>
+          </section>
+        </div>
+        <footer class="utility-dialog-footer">
+          <button id="playlist-dialog-cancel" class="secondary-button" type="button">Cancel</button>
+          <button id="playlist-dialog-save" class="primary-button" type="button">Save changes</button>
+        </footer>
+      </div>
+    </dialog>
+
+    <dialog id="media-details-dialog" class="utility-dialog media-details-dialog" aria-modal="true" aria-labelledby="media-details-title" aria-describedby="media-details-subtitle" tabindex="-1">
+      <div class="utility-dialog-shell">
+        <header class="utility-dialog-head">
+          <div class="utility-dialog-heading">
+            <p class="utility-dialog-kicker type-caption">Media details</p>
+            <h2 id="media-details-title" class="utility-dialog-title"></h2>
+            <p id="media-details-subtitle" class="utility-dialog-subtitle type-secondary"></p>
+          </div>
+          <button id="media-details-close-x" class="icon-button round-button utility-dialog-close" type="button" aria-label="Close media details" title="Close media details">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </header>
+        <div class="utility-dialog-body">
+          <div class="media-details-layout">
+            <div id="media-details-art" class="artwork-frame media-details-art" role="img"></div>
+            <dl id="media-details-list" class="media-details-list"></dl>
+          </div>
+        </div>
+        <footer class="utility-dialog-footer">
+          <button id="media-details-artwork" class="secondary-button" type="button">Enlarge artwork</button>
+          <button id="media-details-close" class="primary-button" type="button">Close</button>
+        </footer>
+      </div>
+    </dialog>
+
+    <dialog id="artwork-preview" class="utility-dialog artwork-preview-dialog" aria-modal="true" aria-labelledby="artwork-preview-title" aria-describedby="artwork-preview-caption" tabindex="-1">
+      <div class="utility-dialog-shell">
+        <header class="utility-dialog-head">
+          <div class="utility-dialog-heading">
+            <p class="utility-dialog-kicker type-caption">Artwork</p>
+            <h2 id="artwork-preview-title" class="utility-dialog-title">Artwork preview</h2>
+            <p id="artwork-preview-caption" class="utility-dialog-subtitle type-secondary"></p>
+          </div>
+          <button id="artwork-preview-close-x" class="icon-button round-button utility-dialog-close" type="button" aria-label="Close artwork preview" title="Close artwork preview">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </header>
+        <div class="utility-dialog-body artwork-preview-body">
+          <div id="artwork-preview-art" class="artwork-frame artwork-preview-art" role="img"></div>
+        </div>
+        <footer class="utility-dialog-footer">
+          <button id="artwork-preview-close" class="primary-button" type="button">Close</button>
+        </footer>
+      </div>
+    </dialog>
+
+    <dialog id="settings-dialog" class="settings-dialog" aria-modal="true" aria-labelledby="settings-dialog-title" tabindex="-1">
+      <div class="settings-shell">
+        <header class="settings-head">
+          <div class="settings-head-copy">
+            <h2 id="settings-dialog-title" class="settings-title">Settings</h2>
+          </div>
+          <button id="settings-close" class="icon-button round-button settings-close" type="button" aria-label="Close settings" title="Close settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </header>
+        <div class="settings-section-picker">
+          <label class="visually-hidden" for="settings-section-select">Settings section</label>
+          <select id="settings-section-select" class="select-input settings-section-select">
+            <option value="home">Home</option>
+            <option value="account">Account</option>
+            <option value="appearance">Appearance</option>
+            <option value="playback">Playback</option>
+            <option value="storage">Files &amp; Storage</option>
+            <option value="downloads">Downloads</option>
+            <option value="privacy">Privacy</option>
+            <option value="about">About Puffin</option>
+          </select>
+        </div>
+        <div class="settings-layout">
+          <nav class="settings-nav" aria-label="Settings sections">
+            <div class="settings-nav-list">
+              <button class="settings-tab" type="button" data-settings-section="home" aria-controls="settings-panel-home" aria-current="page">Home</button>
+              <button class="settings-tab" type="button" data-settings-section="account" aria-controls="settings-panel-account">Account</button>
+              <button class="settings-tab" type="button" data-settings-section="appearance" aria-controls="settings-panel-appearance">Appearance</button>
+              <button class="settings-tab" type="button" data-settings-section="playback" aria-controls="settings-panel-playback">Playback</button>
+              <button class="settings-tab" type="button" data-settings-section="storage" aria-controls="settings-panel-storage">Files &amp; Storage</button>
+              <button class="settings-tab" type="button" data-settings-section="downloads" aria-controls="settings-panel-downloads">Downloads</button>
+              <button class="settings-tab" type="button" data-settings-section="privacy" aria-controls="settings-panel-privacy">Privacy</button>
+              <button class="settings-tab" type="button" data-settings-section="about" aria-controls="settings-panel-about">About Puffin</button>
+            </div>
+          </nav>
+          <div id="settings-content" class="settings-content">
+            <section id="settings-panel-home" class="settings-panel" data-settings-panel="home" aria-label="Home">
+              <form id="settings-home-form" class="settings-form" novalidate>
+                <div class="field">
+                  <label class="field-label" for="settings-acoustid-key">AcoustID application key <span class="settings-optional">(optional)</span></label>
+                  <input id="settings-acoustid-key" class="text-input" type="password" autocomplete="off" spellcheck="false" placeholder="Not configured">
+                  <p class="field-hint">Used in Edit → Smart Fill for audio fingerprinting. Without it, Smart Fill matches by title and artist.</p>
+                </div>
+                <div class="settings-form-actions">
+                  <button id="settings-home-save" class="primary-button" type="submit">Save key</button>
+                </div>
+                <p id="settings-home-status" class="settings-status type-secondary" role="status" aria-live="polite" hidden></p>
+              </form>
+            </section>
+
+            <section id="settings-panel-account" class="settings-panel" data-settings-panel="account" aria-labelledby="settings-account-title" hidden>
+              <div class="settings-panel-head">
+                <h3 id="settings-account-title" class="settings-panel-title">Account</h3>
+                <p class="settings-disclosure">No sign-in required. Your library, playlists, and listening history stay on this device, and sync is off.</p>
+              </div>
+              <div class="settings-inline-actions">
+                <button class="secondary-button" type="button" data-settings-jump="privacy">Review privacy</button>
+              </div>
+            </section>
+
+            <section id="settings-panel-appearance" class="settings-panel" data-settings-panel="appearance" aria-labelledby="settings-appearance-title" hidden>
+              <div class="settings-panel-head">
+                <h3 id="settings-appearance-title" class="settings-panel-title">Appearance</h3>
+                <p class="settings-disclosure">Theme, accent, density, and motion apply instantly and persist on this device.</p>
+              </div>
+              <fieldset class="settings-group">
+                <legend class="field-label">Theme</legend>
+                <div class="segmented-control settings-segmented" role="radiogroup" aria-label="Theme">
+                  <label class="segmented-option">
+                    <input type="radio" name="appearance-theme" value="light" data-appearance-option="theme">
+                    <span>Light</span>
+                  </label>
+                  <label class="segmented-option">
+                    <input type="radio" name="appearance-theme" value="dark" data-appearance-option="theme">
+                    <span>Dark</span>
+                  </label>
+                  <label class="segmented-option">
+                    <input type="radio" name="appearance-theme" value="system" data-appearance-option="theme">
+                    <span>System</span>
+                  </label>
+                </div>
+              </fieldset>
+              <fieldset class="settings-group">
+                <legend class="field-label">Accent</legend>
+                <ul class="accent-grid" aria-label="Accent color">
+                  <li>
+                    <label class="accent-option" data-ambient-source data-accent-value="lime">
+                      <input type="radio" name="appearance-accent" value="lime" data-appearance-option="accent">
+                      <span class="accent-chip" aria-hidden="true"><span class="accent-chip-main"></span><span class="accent-chip-soft"></span></span>
+                      <span class="accent-option-label">Puffin Lime</span>
+                    </label>
+                  </li>
+                  <li>
+                    <label class="accent-option" data-ambient-source data-accent-value="violet">
+                      <input type="radio" name="appearance-accent" value="violet" data-appearance-option="accent">
+                      <span class="accent-chip" aria-hidden="true"><span class="accent-chip-main"></span><span class="accent-chip-soft"></span></span>
+                      <span class="accent-option-label">Violet</span>
+                    </label>
+                  </li>
+                  <li>
+                    <label class="accent-option" data-ambient-source data-accent-value="emerald">
+                      <input type="radio" name="appearance-accent" value="emerald" data-appearance-option="accent">
+                      <span class="accent-chip" aria-hidden="true"><span class="accent-chip-main"></span><span class="accent-chip-soft"></span></span>
+                      <span class="accent-option-label">Emerald</span>
+                    </label>
+                  </li>
+                  <li>
+                    <label class="accent-option" data-ambient-source data-accent-value="rose">
+                      <input type="radio" name="appearance-accent" value="rose" data-appearance-option="accent">
+                      <span class="accent-chip" aria-hidden="true"><span class="accent-chip-main"></span><span class="accent-chip-soft"></span></span>
+                      <span class="accent-option-label">Rose</span>
+                    </label>
+                  </li>
+                  <li>
+                    <label class="accent-option" data-ambient-source data-accent-value="amber">
+                      <input type="radio" name="appearance-accent" value="amber" data-appearance-option="accent">
+                      <span class="accent-chip" aria-hidden="true"><span class="accent-chip-main"></span><span class="accent-chip-soft"></span></span>
+                      <span class="accent-option-label">Amber</span>
+                    </label>
+                  </li>
+                </ul>
+              </fieldset>
+              <fieldset class="settings-group">
+                <legend class="field-label">Density</legend>
+                <div class="segmented-control settings-segmented" role="radiogroup" aria-label="Interface density">
+                  <label class="segmented-option">
+                    <input type="radio" name="appearance-density" value="comfortable" data-appearance-option="density">
+                    <span>Comfortable</span>
+                  </label>
+                  <label class="segmented-option">
+                    <input type="radio" name="appearance-density" value="compact" data-appearance-option="density">
+                    <span>Compact</span>
+                  </label>
+                </div>
+              </fieldset>
+              <div class="settings-toggle-row">
+                <label class="settings-check" for="appearance-reduce-motion">
+                  <input id="appearance-reduce-motion" type="checkbox">
+                  <span class="settings-check-copy">
+                    <span class="settings-check-title">Reduce motion</span>
+                    <span id="appearance-motion-hint" class="field-hint">Transitions follow your system setting.</span>
+                  </span>
+                </label>
+              </div>
+              <div class="settings-form-actions">
+                <button id="appearance-reset" class="secondary-button" type="button">Reset appearance</button>
+              </div>
+            </section>
+
+            <section id="settings-panel-playback" class="settings-panel" data-settings-panel="playback" aria-labelledby="settings-playback-title" hidden>
+              <div class="settings-panel-head">
+                <h3 id="settings-playback-title" class="settings-panel-title">Playback</h3>
+                <p class="settings-disclosure">Playback speed, shuffle, repeat, volume, and equalizer settings are saved on this device.</p>
+              </div>
+              <dl class="settings-facts">
+                <div class="settings-fact"><dt>Playback speed</dt><dd id="settings-playback-speed" class="tabular">1×</dd></div>
+                <div class="settings-fact"><dt>Equalizer</dt><dd id="settings-playback-eq">Off · Flat</dd></div>
+                <div class="settings-fact"><dt>Player preferences</dt><dd id="settings-playback-volume" class="tabular">Volume 80%</dd></div>
+              </dl>
+              <div class="settings-inline-actions">
+                <button id="settings-open-equalizer" class="secondary-button" type="button">Open equalizer</button>
+              </div>
+              <p class="field-hint">Opening the equalizer uses the full-screen player without interrupting playback.</p>
+            </section>
+
+            <section id="settings-panel-storage" class="settings-panel" data-settings-panel="storage" aria-labelledby="settings-storage-title" hidden>
+              <div class="settings-panel-head">
+                <h3 id="settings-storage-title" class="settings-panel-title">Files &amp; Storage</h3>
+                <p class="settings-disclosure">Downloaded and imported files are kept in this browser's local storage. Nothing is synced to a server.</p>
+              </div>
+              <div id="settings-storage" class="settings-storage" data-tone="">
+                <div class="settings-storage-head">
+                  <p class="field-label">Library storage</p>
+                  <span id="storage-percent" class="settings-storage-percent tabular">0%</span>
+                </div>
+                <p id="storage-usage-label" class="settings-storage-usage tabular">0 B of 10 GB used</p>
+                <div id="storage-meter" class="storage-meter" role="progressbar" aria-label="Library storage used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                  <span id="storage-meter-fill" class="storage-meter-fill"></span>
+                </div>
+                <p id="storage-counts" class="field-hint tabular">0 files · 0 playlists</p>
+                <p id="storage-warning" class="settings-banner" role="status" aria-live="polite" hidden></p>
+              </div>
+              <form id="settings-storage-form" class="settings-form" novalidate>
+                <div class="field">
+                  <label class="field-label" for="settings-storage-limit">Storage limit (GB)</label>
+                  <input id="settings-storage-limit" class="text-input" type="number" min="1" max="1000" step="1" inputmode="numeric" value="10">
+                  <p class="field-hint">Default is 10 GB. A warning appears when usage reaches 80% of the limit.</p>
+                </div>
+                <div class="settings-form-actions">
+                  <button id="settings-storage-save" class="primary-button" type="submit">Save limit</button>
+                </div>
+                <p id="settings-storage-status" class="settings-status type-secondary" role="status" aria-live="polite" hidden></p>
+              </form>
+            </section>
+
+            <section id="settings-panel-downloads" class="settings-panel" data-settings-panel="downloads" aria-labelledby="settings-downloads-title" hidden>
+              <div class="settings-panel-head">
+                <h3 id="settings-downloads-title" class="settings-panel-title">Downloads</h3>
+                <p class="settings-disclosure">Puffin sends download requests to your private Pi service over Tailscale and saves the finished file on this device.</p>
+              </div>
+              <form id="settings-downloads-form" class="settings-form" novalidate>
+                <div class="field">
+                  <label class="field-label" for="settings-pi-address">Pi service address</label>
+                  <input id="settings-pi-address" class="text-input" type="url" autocomplete="off" spellcheck="false" placeholder="https://puffin-pi.tailnet.ts.net">
+                  <p class="field-hint">Paste the HTTPS address from Tailscale Serve. The Pi keeps only a temporary copy until Puffin confirms the local save.</p>
+                </div>
+                <p id="settings-downloads-prefs" class="field-hint tabular"></p>
+                <div class="settings-form-actions">
+                  <button id="settings-downloads-save" class="primary-button" type="submit">Save address</button>
+                  <button class="secondary-button" type="button" data-settings-jump="downloads-open">Open Download</button>
+                </div>
+                <p id="settings-downloads-status" class="settings-status type-secondary" role="status" aria-live="polite" hidden></p>
+              </form>
+            </section>
+
+            <section id="settings-panel-privacy" class="settings-panel" data-settings-panel="privacy" aria-labelledby="settings-privacy-title" hidden>
+              <div class="settings-panel-head">
+                <h3 id="settings-privacy-title" class="settings-panel-title">Privacy</h3>
+                <p class="settings-disclosure">Puffin is local-first. These lists show what stays on this device and what leaves it.</p>
+              </div>
+              <section class="settings-dataflow" aria-labelledby="privacy-device-title">
+                <h4 id="privacy-device-title" class="settings-subhead">Stays on this device</h4>
+                <ul>
+                  <li>Imported and downloaded media files, playlists, tags, and watch progress.</li>
+                  <li>Listening history, statistics, equalizer curves, and appearance preferences.</li>
+                  <li>Download and Home preferences, including any optional AcoustID key.</li>
+                </ul>
+              </section>
+              <section class="settings-dataflow" aria-labelledby="privacy-shared-title">
+                <h4 id="privacy-shared-title" class="settings-subhead">Shared only when needed</h4>
+                <ul>
+                  <li>Discover sends at most 8 seed artists, up to 2 track titles per seed, coarse play and library counts, and artist names already in the library to exclude.</li>
+                  <li>Last.fm, MusicBrainz, Cover Art Archive, Fanart.tv, and iTunes receive only the artist, track, or release identifiers needed for a lookup.</li>
+                  <li>Smart Fill sends track metadata to MusicBrainz and candidate ranking to Puffin's service. Download requests go to your Pi service.</li>
+                  <li>All service API keys stay on the server and are never sent to browsers.</li>
+                </ul>
+              </section>
+              <section class="settings-dataflow" aria-labelledby="privacy-never-title">
+                <h4 id="privacy-never-title" class="settings-subhead">Never sent</h4>
+                <ul>
+                  <li>Your media files, full library list, and raw listening history.</li>
+                  <li>No analytics, advertising, or account telemetry is collected by Puffin.</li>
+                </ul>
+              </section>
+            </section>
+
+            <section id="settings-panel-about" class="settings-panel" data-settings-panel="about" aria-labelledby="settings-about-title" hidden>
+              <div class="settings-about-head">
+                <img class="settings-about-mark" src="/Puffin_Favicon.svg" width="56" height="56" alt="Puffin">
+                <div>
+                  <h3 id="settings-about-title" class="settings-panel-title">About Puffin</h3>
+                  <p class="settings-about-version type-secondary tabular">Version 1.0.0</p>
+                </div>
+              </div>
+              <p class="settings-prose">Puffin is a local-first music and video player for macOS, iOS, and desktop web. Import or download media, edit tags, build playlists, and track listening stats without an account.</p>
+              <p class="settings-prose">Built as a Progressive Web App with Vanilla JavaScript, Vite, Tailwind CSS, and DaisyUI. Discover recommendations come from your local listening profile; files and playlists never leave this device.</p>
+              <dl class="settings-facts">
+                <div class="settings-fact"><dt>Platforms</dt><dd>Web, macOS, iOS</dd></div>
+                <div class="settings-fact"><dt>Storage</dt><dd>On this device</dd></div>
+                <div class="settings-fact"><dt>Brand mark</dt><dd>Puffin master icon</dd></div>
+              </dl>
+            </section>
+          </div>
         </div>
       </div>
     </dialog>
